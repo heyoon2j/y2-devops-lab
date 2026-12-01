@@ -1,8 +1,8 @@
 # 1단계 개발 서버 설치 준비
 
-폐쇄망 환경이므로 [오프라인 설치 준비](OFFLINE_INSTALLATION.md)를 먼저 따른다. 현재 온라인 설치 실행기를 그대로 적용하지 않는다.
+폐쇄망 환경이므로 [오프라인 설치 준비](OFFLINE_INSTALLATION.md)를 먼저 따른다. 폐쇄망에서는 existing 저장소 모드와 로컬 GPG 키를 지정한다.
 
-> **관리 서버 현황:** 관리 서버 전환 목표는 Rocky Linux 9 ARM64(`aarch64`)다. Foreman·플러그인·Smart Proxy·OpenVox Server·PostgreSQL의 이 조합 지원 및 패키지 제공은 아직 검증하지 않았다. 기존 bootstrap 서버 입력과 사전 점검은 Ubuntu 24.04 x86_64 예제이므로 그대로 적용하지 않는다. Agent 지원 표와 관리 서버 설치 지원은 별개다.
+> **관리 서버 현황:** 관리 서버 전환 목표는 Rocky Linux 9 ARM64(`aarch64`)다. Foreman·플러그인·Smart Proxy·OpenVox Server·PostgreSQL의 이 조합 지원 및 패키지 제공은 아직 검증하지 않았다. bootstrap·설정·사전 점검은 Rocky 9 ARM64 입력을 처리한다. 기존 server.json은 Ubuntu 예제로 보존하며 Rocky는 server-rocky9.json을 사용한다. 실제 RPM 제공·설치는 미검증이다. Agent 지원 표와 관리 서버 설치 지원은 별개다.
 
 현재 단계는 설치 입력과 사전 점검 준비다. EC2 생성·원격 접속·패키지 설치·CA 초기화는
 아직 하지 않았다. [3단계 구축 계획](PHASED_ROLLOUT.md)의 첫 단계만 다룬다.
@@ -57,7 +57,7 @@ Hiera나 foreman-installer가 자동으로 읽는 파일이 아니다. null은 �
 대체해 실제 설치하지 않는다. 비밀번호·관리 토큰·개인키는 기록하지 않는다.
 
 [server-preflight.sh](../../scripts/server-preflight.sh)는 대상 개발 VM에서 실행하는 읽기 전용 점검이다.
-현재는 Ubuntu 24.04 x86_64만 통과하도록 구현돼 있어 Rocky 9 ARM64에서 실패한다. OS 지원 검증 후 스크립트를 수정하기 전에는 적용 준비 완료로 판단하지 않는다. 아래는 기존 예제이며 실제 다섯 이름을 인자로 전달하는 형식만 참고한다. 아래 이름은 형식 설명용이며 스크립트는 예시 도메인을 거부한다.
+Rocky 9 aarch64 또는 기존 Ubuntu 24.04 x86_64를 점검한다. 실제 다섯 이름을 인자로 전달한다. 아래 이름은 형식 설명용이며 스크립트는 예시 도메인을 거부한다.
 
 ```sh
 bash scripts/server-preflight.sh --help
@@ -104,11 +104,12 @@ VM에서 새 7443 프로세스를 띄우지 않는다. 서비스 TG의 client IP
 
 ## Rocky 9 ARM64 전환 입력
 
-관리 서버 목표는 Rocky 9 ARM64이며 기존 Rocky 8에서의 OS 전환을 수행한 상태는 아니다.
-[server-rocky9.json](../../bootstrap/examples/server-rocky9.json)은 새 플랫폼용 입력 초안이다.
-기존 [server.json](../../bootstrap/examples/server.json)은 Ubuntu 예제이며 덮어쓰지 않았다.
-새 입력은 OS/CPU만 지정하고 RPM 이름·저장소·버전은 확정하지 않았다. 특히 PostgreSQL 패키지는
-공급 저장소가 결정되지 않아 package_versions에서 제외했다. 이를 완성된 설치 목록으로 사용하지 않는다.
-현재 관리 서버 실행기는 Ubuntu 전용이므로 Rocky 입력을 거부한다. 해당 제한을 수동 삭제하지 않는다.
-공식 EL9 aarch64 패키지 지원 → 접근 가능한 사내 저장소/반입 RPM 구분 → YUM 템플릿·RPM 목록·
-설치/설정/사전 점검 코드 전환 → 오프라인 검증 순으로 완료해야 실제 설치할 수 있다.
+관리 서버 목표는 Rocky 9 ARM64이며 실제 서버의 OS 전환을 수행한 상태는 아니다.
+[server-rocky9.json](../../bootstrap/examples/server-rocky9.json)을 복사해 실제 값을 입력한다.
+기존 server.json은 Ubuntu 예제로 보존한다. Rocky에서는 RPM 목록 foreman-rpm.json을 사용하며,
+Foreman Puppet 플러그인은 rubygem-foreman_puppet, DB는 AppStream의 postgresql-server 16 계열을 기준으로 한다.
+패키지 이름·ARM64 제공·전체 revision은 실제 승인 저장소에서 확인한다. PGDG의 postgresql16-server와 혼용하지 않는다.
+PostgreSQL 16 module stream이 필요하면 사전에 해당 저장소의 제공 여부와 기존 DB 충돌을 검토하고 선택한다.
+스크립트는 module reset/enable이나 기존 DB 마이그레이션을 자동 수행하지 않는다.
+
+폐쇄망 입력·실행 순서는 [Rocky RPM 실행 방법](../../bootstrap/README.md#rocky-9-arm64와-반입-rpm-저장소)을 따른다.

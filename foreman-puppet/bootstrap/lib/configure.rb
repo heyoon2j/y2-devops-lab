@@ -10,6 +10,7 @@ require 'timeout'
 require 'socket'
 require 'openssl'
 require 'time'
+require 'etc'
 
 module Bootstrap
   ROOT = File.expand_path('..', __dir__)
@@ -136,7 +137,7 @@ module Bootstrap
       allowed = { 'ubuntu' => %w[22.04 24.04 26.04], 'rocky' => %w[8 9], 'amzn' => %w[2 2023] }
       errors << 'Unsupported OS/version' unless allowed.fetch(id, []).include?(version)
       errors << 'Unsupported architecture' unless %w[x86_64 aarch64].include?(arch)
-      errors << 'Management server requires Ubuntu 24.04 x86_64' unless action == 'agent-config' || [id, version, arch] == %w[ubuntu 24.04 x86_64]
+      errors << 'Management server requires Rocky 9 aarch64 or legacy Ubuntu 24.04 x86_64' unless action == 'agent-config' || [%w[ubuntu 24.04 x86_64], %w[rocky 9 aarch64]].include?([id, version, arch])
     end
     def render(name, values)
       result = File.read(File.join(config_root, name)).gsub(/\{\{([a-z][a-z0-9_]*)\}\}/) do
@@ -148,7 +149,7 @@ module Bootstrap
       result
     end
     def packages
-      %w[foreman.json openvox-server.json].flat_map { |name| JSON.parse(File.read(File.join(config_root, 'packages', name))) }
+      [get('os.id') == 'rocky' ? 'foreman-rpm.json' : 'foreman.json', 'openvox-server.json'].flat_map { |name| JSON.parse(File.read(File.join(config_root, 'packages', name))) }
     end
     def values
       result = {}
@@ -182,11 +183,12 @@ module Bootstrap
         baselines = JSON.parse(File.read(File.join(config_root, 'versions.json')))
         packages.each do |package|
           pin = need('package_versions.' + package, /\A[A-Za-z0-9.+:~_-]+\z/)
+          errors << 'PostgreSQL 16 stream is required' if package == 'postgresql-server' && !pin.start_with?('16.')
           expected = baselines[package]
           errors << "Wrong upstream pin: #{package}" if expected && pin != expected && !pin.start_with?(expected + '-')
         end
         if action == 'ca-init'
-          operations << { type: 'ca_init', argv: ['puppetserver', 'ca', 'setup', '--certname', v['puppet_certname'],
+          operations << { type: 'ca_init', argv: ['/opt/puppetlabs/bin/puppetserver', 'ca', 'setup', '--certname', v['puppet_certname'],
                                                  '--subject-alt-names', [v['host_fqdn'], v['puppet_fqdn'], v['ca_fqdn']].uniq.join(',')],
                           path: CA, existing_ca: 'verify and preserve; never regenerate' }
         else
@@ -230,12 +232,12 @@ module Bootstrap
     raise 'Target OS does not match input' unless [id, version, arch] == cfg['os'].values_at('id', 'version', 'architecture')
   end
 
-  def self.verify_pair(cert_path, key_path, ca_path, names)
+  def self.verify_pair(cert_path, key_path, ca_path, names, owners: [0])
     cert = OpenSSL::X509::Certificate.new(File.read(cert_path))
     key = OpenSSL::PKey.read(File.read(key_path))
     raise 'Certificate/private key mismatch' unless cert.check_private_key(key)
     stat = File.stat(key_path)
-    raise 'Private key must be root-owned and inaccessible to other users' unless stat.uid.zero? && (stat.mode & 0o007).zero?
+    raise 'Private key must have an approved owner, no group write/execute and no other access' unless owners.include?(stat.uid) && (stat.mode & 0o037).zero?
     run(['openssl', 'verify', '-CAfile', ca_path, cert_path], seconds: 30)
     names.uniq.each { |name| run(['openssl', 'x509', '-in', cert_path, '-noout', '-checkhost', name], seconds: 30) }
   end
@@ -256,8 +258,10 @@ module Bootstrap
     key = OpenSSL::PKey.read(File.read(File.join(CA, 'ca_key.pem')))
     raise 'CA key mismatch' unless ca.check_private_key(key)
     name = cfg.fetch('puppet_certname')
+    # Native CA CLI creates Puppet-owned node keys; external service keys remain root-owned.
+    puppet_uid = Etc.getpwnam('puppet').uid
     verify_pair(File.join(SSL, 'certs', name + '.pem'), File.join(SSL, 'private_keys', name + '.pem'),
-                File.join(SSL, 'certs/ca.pem'), [cfg['host_fqdn'], cfg['puppet_fqdn'], cfg['ca_fqdn']])
+                File.join(SSL, 'certs/ca.pem'), [cfg['host_fqdn'], cfg['puppet_fqdn'], cfg['ca_fqdn']], owners: [0, puppet_uid])
     raise 'CA trust bundle differs from active CA' unless File.binread(File.join(SSL, 'certs/ca.pem')) == File.binread(File.join(CA, 'ca_crt.pem'))
   end
 
@@ -308,7 +312,7 @@ module Bootstrap
           else
             raise 'Existing SSL state requires review; refusing CA initialization' if File.exist?(SSL) && Dir.glob(File.join(SSL, '**', '*')).any? { |entry| File.file?(entry) || File.symlink?(entry) }
             raise 'Stop puppetserver before first CA setup' if system('systemctl', 'is-active', '--quiet', 'puppetserver')
-            help = run(['puppetserver', 'ca', 'setup', '--help'], seconds: 60)
+            help = run(['/opt/puppetlabs/bin/puppetserver', 'ca', 'setup', '--help'], seconds: 60)
             %w[--certname --subject-alt-names].each { |flag| raise "Unsupported CA CLI option: #{flag}" unless help.include?(flag) }
             run(operation[:argv], seconds: 300)
             verify_ca(plan.cfg)

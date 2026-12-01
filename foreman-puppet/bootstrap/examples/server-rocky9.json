@@ -16,9 +16,10 @@
     "foreman": null,
     "foreman-installer": null,
     "foreman-proxy": null,
-    "ruby-foreman-puppet": null,
     "openvox-agent": null,
-    "openvox-server": null
+    "openvox-server": null,
+    "rubygem-foreman_puppet": null,
+    "postgresql-server": null
   },
   "tls": {
     "ca_cert": null,
@@ -27,5 +28,13 @@
   },
   "ca_fqdn": null,
   "ca_mode": "internal_primary",
-  "foreman_service_fqdn": null
+  "foreman_service_fqdn": null,
+  "repositories": {
+    "mode": "existing",
+    "enabled_ids": []
+  },
+  "repository_key_files": {
+    "foreman": null,
+    "openvox": null
+  }
 }

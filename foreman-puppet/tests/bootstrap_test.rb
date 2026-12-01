@@ -48,6 +48,47 @@ end
   check(plan['mode'] == 'plan' && plan['unresolved'].empty?, "Invalid plan #{action}: #{plan['unresolved']}")
 end
 
+# Rocky management stages use RPM names and approved existing repositories/local keys.
+rocky = fixture
+rocky['os'] = { 'id' => 'rocky', 'version' => '9', 'architecture' => 'aarch64' }
+rocky['package_versions'].delete('ruby-foreman-puppet')
+rocky['package_versions'].delete('postgresql-16')
+rocky['package_versions'].merge!('rubygem-foreman_puppet' => '10.0.0-1.el9', 'postgresql-server' => '16.4-1.el9')
+rocky['repositories'] = { 'mode' => 'existing', 'enabled_ids' => %w[baseos appstream imported-products] }
+rocky['repository_key_files'] = { 'foreman' => '/opt/import/foreman.asc', 'openvox' => '/opt/import/openvox.asc' }
+%w[foreman-repo openvox-repo foreman-install openvox-install].each do |action|
+  plan = shell_plan(action, rocky)
+  check(plan['unresolved'].empty?, "Rocky RPM plan rejected #{action}: #{plan['unresolved']}")
+  if action.end_with?('-repo')
+    check(plan['operations'].map { |op| op['type'] } == ['key'], 'Existing mode must preserve repository files')
+    check(plan['operations'][0]['local_file'].start_with?('/opt/import/'), 'Offline key not selected')
+  else
+    op = plan['operations'][0]
+    check(op['repository_args'].include?('--disablerepo=*') && op['repository_args'].include?('--enablerepo=imported-products'), 'Repo allowlist missing')
+    check(op['repository_args'].include?('--setopt=imported-products.gpgcheck=1'), 'RPM signatures disabled')
+    check(op['pins'].key?('rubygem-foreman_puppet') && !op['pins'].key?('postgresql-16'), 'Debian package leaked into Rocky plan') if action == 'foreman-install'
+  end
+end
+%w[foreman-config openvox-config ca-init].each do |action|
+  plan = Bootstrap::Plan.new(rocky, action).build
+  check(plan.errors.empty?, "Rocky config rejected: #{action}: #{plan.errors}")
+end
+bad = Marshal.load(Marshal.dump(rocky)); bad['repositories']['enabled_ids'] = ['*']
+check(!shell_plan('foreman-install', bad)['unresolved'].empty?, 'Wildcard repo allowlist accepted')
+bad = Marshal.load(Marshal.dump(rocky)); bad['repository_key_files'].delete('foreman')
+check(!shell_plan('foreman-repo', bad)['unresolved'].empty?, 'Offline repo stage accepted a remote-only key')
+bad = Marshal.load(Marshal.dump(rocky)); bad['package_versions']['postgresql-server'] = '13.0-1.el9'
+check(!shell_plan('foreman-install', bad)['unresolved'].empty?, 'Wrong PostgreSQL stream accepted')
+managed = Marshal.load(Marshal.dump(rocky))
+managed['repositories'] = { 'mode' => 'managed', 'foreman' => {
+  'baseurl' => 'file:///opt/import/foreman', 'plugins_baseurl' => 'file:///opt/import/plugins' } }
+repo = shell_plan('foreman-repo', managed)
+check(repo['unresolved'].empty?, 'Managed Foreman RPM repo rejected')
+content = repo['operations'].find { |op| op['type'] == 'file' }['content']
+check(content.include?('[foreman-bootstrap]') && content.include?('[foreman-plugins-bootstrap]') && !content.include?('openvox'), 'Foreman repo incorrectly selected OpenVox template')
+legacy_rocky = Marshal.load(Marshal.dump(rocky)); legacy_rocky['os']['version'] = '8'
+check(!shell_plan('foreman-install', legacy_rocky)['unresolved'].empty?, 'Rocky 8 management server accepted')
+
 # Invalid apply input fails before networking, package commands or target file writes.
 Dir.mktmpdir do |dir|
   input = File.join(dir, 'bad.json')
@@ -181,6 +222,20 @@ Dir.mktmpdir do |dir|
   file = File.join(dir, 'ca.pem'); File.write(file, cert.to_pem)
   fingerprint = OpenSSL::Digest::SHA256.hexdigest(cert.to_der).scan(/../).join(':')
   Bootstrap.verify_agent_anchor(file, fingerprint)
+  # Key validation permits the explicitly approved service owner but never broad access.
+  key_file = File.join(dir, 'key.pem'); File.write(key_file, key.to_pem); File.chmod(0o640, key_file)
+  Bootstrap.verify_pair(file, key_file, file, [], owners: [Process.uid])
+  [0o660, 0o644].each do |mode|
+    File.chmod(mode, key_file)
+    rejected_key = false
+    begin Bootstrap.verify_pair(file, key_file, file, [], owners: [Process.uid]); rescue StandardError; rejected_key = true; end
+    check(rejected_key, 'Unsafe key permissions accepted')
+  end
+  File.chmod(0o600, key_file)
+  rejected_owner = false
+  begin Bootstrap.verify_pair(file, key_file, file, [], owners: []); rescue StandardError; rejected_owner = true; end
+  check(rejected_owner, 'Unapproved key owner accepted')
+
   rejected = false
   begin Bootstrap.verify_agent_anchor(file, (['00'] * 32).join(':')); rescue StandardError; rejected = true; end
   check(rejected, 'Existing CA silently replaced')

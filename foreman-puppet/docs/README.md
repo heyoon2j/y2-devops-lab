@@ -1,10 +1,10 @@
 # 문서 안내
 
 현재 관리 서버 목표는 **Rocky Linux 9 ARM64 (`aarch64`)**다. 관리 서버의 Foreman/OpenVox/DB 조합은 검증 전이다.
-기존 Ubuntu 서버용 bootstrap 입력·사전 점검은 참고 예제이며 그대로 적용하지 않는다.
-설치 지원 확인과 설치 코드 변경은 다음 구축 작업에서 수행한다. 이 문서 정리는 지원 검증 완료를 의미하지 않는다.
+Ubuntu용 server.json은 참고 예제다. Rocky 9는 server-rocky9.json으로 계획을 확인하고 패키지·저장소를 확정한다.
+Rocky 9 코드 분기는 구현했으며 제품 지원·실제 설치 확인은 다음 구축 작업에서 수행한다. 이 문서 정리는 지원 검증 완료를 의미하지 않는다.
 
-폐쇄망 구축은 [오프라인 설치 준비](installation/OFFLINE_INSTALLATION.md)부터 확인한다. 현재 온라인 bootstrap은 그대로 실행하지 않는다.
+폐쇄망 구축은 [오프라인 설치 준비](installation/OFFLINE_INSTALLATION.md)부터 확인한다. 폐쇄망에서는 existing 저장소 모드와 로컬 GPG 키를 지정한다.
 
 ## 먼저 읽는 순서
 

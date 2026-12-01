@@ -1,10 +1,10 @@
 # 관리 대상 OS와 엔진 선택
 
-> **관리 서버 현황:** 관리 서버 전환 목표는 Rocky Linux 9 ARM64(`aarch64`)다. Foreman·플러그인·Smart Proxy·OpenVox Server·PostgreSQL의 이 조합 지원 및 패키지 제공은 아직 검증하지 않았다. 기존 bootstrap 서버 입력과 사전 점검은 Ubuntu 24.04 x86_64 예제이므로 그대로 적용하지 않는다. Agent 지원 표와 관리 서버 설치 지원은 별개다.
+> **관리 서버 현황:** 관리 서버 전환 목표는 Rocky Linux 9 ARM64(`aarch64`)다. Foreman·플러그인·Smart Proxy·OpenVox Server·PostgreSQL의 이 조합 지원 및 패키지 제공은 아직 검증하지 않았다. bootstrap·설정·사전 점검은 Rocky 9 ARM64 입력을 처리한다. 기존 server.json은 Ubuntu 예제로 보존하며 Rocky는 server-rocky9.json을 사용한다. 실제 RPM 제공·설치는 미검증이다. Agent 지원 표와 관리 서버 설치 지원은 별개다.
 
 ## 관리 서버와 Agent의 OS는 별개
 
-실제 Foreman 관리 서버는 Rocky Linux 9 ARM64다. 기존 Ubuntu 24.04 amd64 설치 예제는 참고용으로 보존하며 실제 서버에 적용하지 않는다.
+실제 Foreman 관리 서버는 Rocky Linux 9 ARM64다. 기존 Ubuntu 입력은 보존하며 Rocky 9 ARM64 전용 입력과 코드 분기를 사용한다.
 관리 대상 Agent는 아래 OS를 요구 범위로 한다. 모든 대상 OS에 Foreman을 설치하지 않는다.
 오픈소스 조건에 따라 OpenVox를 선택했다. 현재 설치 기준은 Server 9.2.0, Agent 9.4.0이며 AL2는 Agent 8.33.0 예외다.
 기존 특정 Puppet 제품/라이선스 요구는 없다는 응답을 반영한다.
