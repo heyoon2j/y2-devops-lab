@@ -1,13 +1,13 @@
 # Host Group과 Puppet Environment
 
 
-현재 신규 Role 기준은 [서버 Role 구성](ROLES.md)이다. 기존 GPU 흐름은 호환 예제로 유지한다.
+현재 신규 Role 기준은 [서버 Role 구성](../policy/ROLES.md)이다. 기존 GPU 흐름은 호환 예제로 유지한다.
 ## 확정한 구축 순서
 
 1. 개발·운영 각각 내부 NLB + Server1 + 로컬 PostgreSQL 16을 구성한다. 검증은 개발 먼저 진행한다.
 2. 대표 소수 Agent로 등록·Facts·ENC·설정 적용·Report·멱등성·제외를 검증한다.
 3. 각 환경의 로컬 DB를 각각 RDS PostgreSQL 16으로 이전한다. 이때 Server1과 기존 LB는 유지한다.
-4. 다른 AZ에 각 환경의 Server2를 추가하고 개발 1,000~2,000대·운영 약 250대의 N-1 및 CA 복구를 검증한다. [단계별 구축](PHASED_ROLLOUT.md) 참조.
+4. 다른 AZ에 각 환경의 Server2를 추가하고 개발 1,000~2,000대·운영 약 250대의 N-1 및 CA 복구를 검증한다. [단계별 구축](../installation/PHASED_ROLLOUT.md) 참조.
 
 개발은 `development`, 운영은 `production` Puppet Environment를 사용한다.
 Host Group은 CSP만 표현하며, 개발·운영 표시는 계속 `deploy_env` ENC 파라미터를 사용한다.
@@ -31,11 +31,11 @@ Host Group에 코드 환경을 강하게 결합하지 않고 호스트 등록 �
 GPU Fact가 들어왔다고 Role을 자동 변경하지 않는다.
 
 Host Group마다 최상위 ENC 파라미터 `csp`를 각각 `aws/gcp/kc`로 설정한다.
-[CSP별 시스템 정책](SYSTEM_POLICIES.md)을 참고한다.
+[CSP별 시스템 정책](../policy/SYSTEM_POLICIES.md)을 참고한다.
 
 전체 적용 여부는 Foreman Boolean `puppet_managed`로 지정한다.
 전역 true를 준비하고 제외 호스트에 false를 배정한다. Role을 유지해도 본 프로젝트의
-리소스 적용은 건너뛴다. [관리 제어](MANAGEMENT_CONTROLS.md) 참조.
+리소스 적용은 건너뛴다. [관리 제어](../policy/MANAGEMENT_CONTROLS.md) 참조.
 
 ## 등록 입력
 

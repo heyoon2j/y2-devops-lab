@@ -60,7 +60,7 @@ Proxy Protocol v2는 활성화하지 않는다. NLB가 이 TCP 경로의 TLS를 
 - tls.ca_cert/host_cert/host_key는 별도로 준비하는 backend 서비스 CA/인증서/키다. installer는 이를 발급하지 않는다.
   현재 템플릿은 serverAuth/clientAuth 용도·host/service SAN·유효기간·키 권한을 실제 발급 정책과 대조해야 한다.
 - 웹 경로는 NLB 이후 HTTP 80이므로 backend 웹 인증서는 필요 없으며 해당 구간은 평문이다. SG/망 경계를 제한한다. 내부 TCP 7443 경로는 HTTPS 443의 서비스 인증서를 직접 검증한다.
-- HTTP offload의 HTTPS 인식·인증 헤더 정리는 [NLB 설정](NLB_CONFIGURATION.md)을 적용 전 확인한다. 현재 installer 템플릿만으로 완료됐다고 보지 않는다.
+- HTTP offload의 HTTPS 인식·인증 헤더 정리는 [NLB 설정](../installation/NLB_CONFIGURATION.md)을 적용 전 확인한다. 현재 installer 템플릿만으로 완료됐다고 보지 않는다.
 - 등록 함수의 FOREMAN_CA_CERT/Go CACert는 ACM listener의 발급 체인 번들이다. backend 서비스 CA와 같다고 가정하지 않는다.
   공개 ACM 체인은 OS CA 번들을 사용할 수 있으며 Private CA/가져온 인증서는 해당 발급 체인을 준비한다.
   .internal 같은 예시 이름을 공개 ACM 발급 대상이라고 가정하지 않는다.
@@ -94,7 +94,7 @@ Compiler의 TCP 8140 검사는 프로세스 가용성만 본다. HA 전에 JRuby
 | RDS 또는 모든 Foreman 장애 | 설정 분류/Report 저장에 공통 장애. NLB에 보낼 정상 앱이 없어 DB/앱 복구 필요; fail-open이 서비스를 정상화하지 않음 |
 
 3단계 예시는 같은 DB·코드·플러그인/비밀값·인증 신뢰와 정상 대상·health 설정·충분한 잔여 용량이 있는 조건이다.
-CA 복구는 기존 CA 상태 승계·fencing·DNS 전환 절차를 따른다. [장애 대응](FAILURE_RUNBOOK.md)을 참조한다.
+CA 복구는 기존 CA 상태 승계·fencing·DNS 전환 절차를 따른다. [장애 대응](../operations/FAILURE_RUNBOOK.md)을 참조한다.
 
 근거:
 - [NLB listener](https://docs.aws.amazon.com/elasticloadbalancing/latest/network/load-balancer-listeners.html)

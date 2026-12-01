@@ -5,13 +5,13 @@ IaC나 서버 설정 파일은 아직 포함하지 않는다. Foreman 단독 + P
 Katello를 추가할 경우 동일한 HA 구조가 지원된다고 가정하지 않는다.
 개발 VM 배치·설치 방식·통신과 미정 항목은 [관리 서버 구성](SERVER_TOPOLOGY.md)에 정리한다.
 
-[단계별 구축·로컬 DB 이전](PHASED_ROLLOUT.md)을 함께 따른다.
+[단계별 구축·로컬 DB 이전](../installation/PHASED_ROLLOUT.md)을 함께 따른다.
 
 ## 최신 장애 대응 방향
 
 2026-11-24 기준, Foreman 웹/API는 NLB ACM → HTTP backend 80, 내부 서비스는 별도 인증서와 NLB TCP 7443,
 Agent는 내장 CA의 TCP passthrough를 사용한다. [ACM/내부 TLS](ACM_AND_BACKEND_TLS.md)를 따른다. 내장 CA는 서버 1 단일 실행·외부 백업, 장애 시 서버 2로 수동 복구·DNS 전환한다.
-세부 절차와 현재 구현의 차이는 [장애 대응](FAILURE_RUNBOOK.md)에 정리했다.
+세부 절차와 현재 구현의 차이는 [장애 대응](../operations/FAILURE_RUNBOOK.md)에 정리했다.
 아래 사내 CA 직접 발급/위임 제안은 이전 설계 대안이다. 내장 CA에 그대로 적용된다고 가정하지 않는다.
 현재 bootstrap은 최초 Server1의 명시적 내장 CA 초기화·구성을 지원한다. 백업·복구·Server2 전환 자동화와 실제 설치 검증은 후속 작업이다.
 
@@ -62,7 +62,7 @@ bootstrap은 autosign=false로 시작한다. 인증서 승인과 첫 Agent 실�
 서버/Agent 인증서·개인키는 고유하게 유지하고 사내 CA 자료와 내장 CA 자료를 서로 덮어쓰지 않는다.
 CA 만료·갱신·폐기·백업과 CRL 반영을 검증한다. 자동 갱신 활성화는 후속 검증 대상이다.
 내장 CA는 단일 Active이고 3단계 Server2 추가 시 수동 상태 복구/DNS 전환부터 리허설한다.
-[설치 절차](../bootstrap/README.md), [장애 대응](FAILURE_RUNBOOK.md)을 함께 따른다.
+[설치 절차](../../bootstrap/README.md), [장애 대응](../operations/FAILURE_RUNBOOK.md)을 함께 따른다.
 
 사내 CA 직접 발급이나 중간 CA 위임은 기술적 대안이지만 현재 설치 기본값이 아니다.
 발급자 변경은 기존 노드 신원·신뢰·갱신·CRL과 전체 CA 상태를 검토한 별도 이전 절차로 수행한다.

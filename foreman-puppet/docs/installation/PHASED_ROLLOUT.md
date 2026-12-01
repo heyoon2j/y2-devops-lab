@@ -1,5 +1,7 @@
 # 개발·운영 공통 단계별 구축 계획
 
+> **관리 서버 현황:** 기존 서버는 Rocky Linux 8 ARM64(`aarch64`)다. Foreman·플러그인·Smart Proxy·OpenVox Server·PostgreSQL의 이 조합 지원 및 패키지 제공은 아직 검증하지 않았다. 기존 bootstrap 서버 입력과 사전 점검은 Ubuntu 24.04 x86_64 예제이므로 그대로 적용하지 않는다. Agent 지원 표와 관리 서버 설치 지원은 별개다.
+
 상태: 2026-11-24 ACM/NLB 인증서 경로까지 반영한 계획. 개발·운영을 각각 분리하고 두 환경 모두 같은 순서로 진행한다.
 실제 LB/EC2/RDS 생성·설치·DB 이전·장애 전환은 아직 수행하지 않았다.
 개발에서 먼저 검증한 절차를 운영에 적용하되, 운영 구축을 3단계까지 기다리는 계획은 아니다.
@@ -35,15 +37,15 @@ NLB를 처음부터 두되 Target Group에는 Server1 한 대만 등록한다. L
 로컬 DB는 단일 장애점이다. 서버 중단 시 대체 서버에 DB·코드·설정·비밀값·인증 자료를 복구해야 한다.
 
 - 웹/API는 NLB TLS 443(ACM) → TCP target 80 (HTTP), Agent는 TCP 8140 passthrough로 분리한다.
-- ENC/Facts/Report·Proxy→Foreman은 foreman_service_fqdn:7443의 TCP passthrough로 연결한다. [ACM/내부 TLS](ACM_AND_BACKEND_TLS.md)를 따른다.
+- ENC/Facts/Report·Proxy→Foreman은 foreman_service_fqdn:7443의 TCP passthrough로 연결한다. [ACM/내부 TLS](../architecture/ACM_AND_BACKEND_TLS.md)를 따른다.
 - 7443의 TCP Target Group은 client IP preservation을 끄고 관리 서버만 접근하도록 제한한다.
 - CA 전용 DNS는 Server1 사설 주소를 가리키며 일반 Compiler 풀과 분리한다.
-- NLB 동일 대상 hairpin·cross-zone·SG·TLS SAN·내부 API 연동을 [LB 설계](LB_AND_SCALING.md)대로 검증한다.
-- VM에 OS 패키지로 직접 설치한다. Ubuntu 24.04 x86_64 기준이며 실제 사양·지원 조합을 확인한다.
+- NLB 동일 대상 hairpin·cross-zone·SG·TLS SAN·내부 API 연동을 [LB 설계](../architecture/LB_AND_SCALING.md)대로 검증한다.
+- VM에 OS 패키지로 직접 설치한다. 실제 기존 서버는 Rocky Linux 8 ARM64이며, 현재 Ubuntu 설치 예제와 다르므로 지원 조합·패키지 검증부터 수행한다.
 - 8 vCPU·32 GiB RAM·100 GiB SSD는 시작 후보이고 확정 성능이 아니다. JVM·DB·디스크·Report 부하를 측정한다.
 - 로컬 DB는 같은 EC2의 Foreman만 사용한다. 외부 Agent에 DB 포트를 열지 않는다.
 - 로컬 DB·CA·비밀값의 복구 가능한 백업을 EC2 밖에 보관한다.
-- 내장 CA 초기화·설정과 백업/복구 경계는 [장애 대응](FAILURE_RUNBOOK.md)을 따른다.
+- 내장 CA 초기화·설정과 백업/복구 경계는 [장애 대응](../operations/FAILURE_RUNBOOK.md)을 따른다.
 
 ### 처음부터 유지할 접속 이름
 
@@ -66,13 +68,13 @@ NLB를 처음부터 두되 Target Group에는 Server1 한 대만 등록한다. L
 3. [user-data Foreman 등록 실행기](USER_DATA_REGISTRATION.md)의 호출자 SSM PAT 공급·신규 생성·중복 실패 처리을 실제 개발 서버에서 검증한다. 공통 등록 서비스는 고도화 TODO다.
 4. csp Host Group, 단일 Role, deploy_env/team/dr_site와 Boolean puppet_managed를 ENC로 확인한다.
 5. 대표 Agent로 최초 적용과 최신 Report, 두 번째 무변경·드리프트 교정·제외를 확인한다.
-6. SSH는 [SSH Profile](SSH_PROFILE.md)의 전제조건·새 로그인 검증 후 활성화한다.
+6. SSH는 [SSH Profile](../policy/SSH_PROFILE.md)의 전제조건·새 로그인 검증 후 활성화한다.
 7. 개발 검증 절차를 별도 운영 Server1에 적용하고 소수 노드부터 도입한다.
 
 ## DB 엔진 권장안
 
 **로컬은 PostgreSQL 16, 이전 대상은 Amazon RDS for PostgreSQL 16**을 권장한다.
-Ubuntu 24.04의 기본 PostgreSQL 계열이며 현재 bootstrap의 postgresql-16 패키지와 맞는다.
+PostgreSQL 16은 기존 Ubuntu 설치 예제의 선택이다. 실제 Rocky 8 ARM64에서는 저장소·패키지명·의존성을 검증한 뒤 설치 입력을 변경한다.
 MySQL/MariaDB 또는 Aurora 전환을 이번 범위에 추가하지 않는다.
 
 설치 시 보안 수정이 반영된 16.x 패키지 revision을 확인하고 이전 시 선택 리전에 제공되는 RDS 16.x를
@@ -112,7 +114,7 @@ RDS에 새 쓰기를 받기 전에는 검증 실패 시 기존 로컬 DB로 복�
 3. DB 스키마 초기화/업그레이드는 한 곳에서만 수행한다. Smart Proxy도 고유 주소로 각각 등록한다.
 4. Server2의 TLS·ENC·Class·Catalog·CRL·Report를 확인한 뒤 기존 NLB TG에 편입한다.
 5. CA는 단일 Active를 유지한다. 외부 백업·상태 공백 대조·fencing·서버 2 수동 복구/DNS 전환을
-   [장애 대응](FAILURE_RUNBOOK.md)에 따라 리허설한다. 두 CA 동시 발급이나 자동 HA를 가정하지 않는다.
+   [장애 대응](../operations/FAILURE_RUNBOOK.md)에 따라 리허설한다. 두 CA 동시 발급이나 자동 HA를 가정하지 않는다.
 6. EC2 한 대 중단·N-1 부하·DB 복원/장애 전환·CA 장애·신규 등록을 시험한다.
    RDS Single-AZ면 DB 단일 장애점이 남는다. CA 복구 시간·RPO도 별도로 기록한다.
 

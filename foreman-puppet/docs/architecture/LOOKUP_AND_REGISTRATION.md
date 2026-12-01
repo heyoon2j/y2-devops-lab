@@ -1,7 +1,7 @@
 # 설정 조회 관계와 등록 성공 확인
 
 
-현재 신규 Role 기준은 [서버 Role 구성](ROLES.md)이다. 기존 GPU 흐름은 호환 예제로 유지한다.
+현재 신규 Role 기준은 [서버 Role 구성](../policy/ROLES.md)이다. 기존 GPU 흐름은 호환 예제로 유지한다.
 ## 1. 세 종류의 정보
 
 | 구분 | 출처 | 예시 | 사용하는 곳 |
@@ -62,7 +62,7 @@ deploy_env·team·dr_site는 자동 측정값이 아니므로 외부 Facts로 �
 user-data는 **최초 설정을 실행하는 수단**이다. 등록 자동화에 deploy_env·team·dr_site와 그룹·Role 등의
 초기값을 전달하고, 등록 자동화가 Foreman에 저장한다. 변수 선언이나 Facts 업로드만으로 등록되지 않는다.
 대상 노드에는 관리자 토큰을 보관하지 않는다. 등록 후에는 Foreman이 기준이며 부트스트랩 재실행이
-과거 user-data 값으로 중앙 정책을 덮어쓰지 않도록 구현한다. 최초 API 등록은 [등록 실행기](USER_DATA_REGISTRATION.md)로 수행한다.
+과거 user-data 값으로 중앙 정책을 덮어쓰지 않도록 구현한다. 최초 API 등록은 [등록 실행기](../installation/USER_DATA_REGISTRATION.md)로 수행한다.
 
 ### ENC 전달과 값 검증
 
@@ -101,12 +101,12 @@ Foreman에서 Role을 교체하면 다음 Agent 요청에서 Server가 새 분�
 별도 선언이 필요하다. 현재 등록 함수는 overwrite=false로 신규 생성만 요청하고, 기존 호스트는 충돌로 처리한다. 신원/정책 확인은 관리 측에서 수행한다.
 
 현재 Hiera와 Catalog는 중앙 파라미터를 사용한다. 등록 실행기는 구현했으며, 실제 Foreman UI/API에서 null·상속·ENC
-전달 확인, 실제 Agent 적용은 후속 검증이다. sandbox는 [추후 TODO](../README.md#추후-todo)다.
+전달 확인, 실제 Agent 적용은 후속 검증이다. sandbox는 [추후 TODO](../../README.md#추후-todo)다.
 
 ### 최초 user-data 등록의 API 인증
 
-현재 [등록 실행기](USER_DATA_REGISTRATION.md)는 별도 등록 서비스 없이 user-data에서 Foreman API를 직접
-호출한다. 공통 등록 서비스는 [추후 TODO](../README.md#추후-todo)다.
+현재 [등록 실행기](../installation/USER_DATA_REGISTRATION.md)는 별도 등록 서비스 없이 user-data에서 Foreman API를 직접
+호출한다. 공통 등록 서비스는 [추후 TODO](../../README.md#추후-todo)다.
 
 권장 인증은 **등록 전용 Foreman 계정 + 만료일을 설정한 Personal Access Token(PAT) + HTTPS**다.
 PAT는 해당 계정 비밀번호 대신 사용하며 API의 HTTP Basic 인증에 사용자명:PAT로 전달한다.
@@ -147,7 +147,7 @@ IAM 설정, API 등록 스크립트 실행은 아직 수행하지 않았다. For
 
 전체 우선순위는 CSP+환경 → CSP → 환경 → 공통이다. 아래 그림은 해당 CSP 상위 계층에
 키가 없을 때 환경·공통 계층으로 넘어온 조회를 확대해서 보여준다. 전체 경로는
-[CSP별 시스템 정책](SYSTEM_POLICIES.md)을 참고한다.
+[CSP별 시스템 정책](../policy/SYSTEM_POLICIES.md)을 참고한다.
 
 현재 Profile 선언:
 
@@ -222,7 +222,7 @@ sequenceDiagram
 정확한 API 경로와 응답 필드는 설치할 Foreman 및 Puppet 플러그인 버전의 API 문서를
 기준으로 정한다. Foreman API를 호출하는 관리 자동화 계정은 필요한 읽기 권한을 사용한다.
 
-검증 성공 후의 지속 관리/미관리 전환은 [Role별 수명 주기](ROLE_LIFECYCLE.md)를 따른다.
+검증 성공 후의 지속 관리/미관리 전환은 [Role별 수명 주기](../policy/ROLE_LIFECYCLE.md)를 따른다.
 미관리 목표는 최초 Base 적용 성공 후 false → unmanaged 순서로 전환한다.
 이 전환을 수행하는 자동화 계정은 위 조회 권한에 더해 필요한 호스트 분류·파라미터 변경 권한이 필요하다.
 

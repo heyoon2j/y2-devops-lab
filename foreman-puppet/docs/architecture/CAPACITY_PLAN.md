@@ -17,7 +17,7 @@
 용량은 환경 이름이 아닌 실제 요청량으로 산정한다. 고정 EC2 2대는 3단계 배치 목표이며 전체 2,000대 처리량이 검증된 사양은 아니다.
 
 [개발·운영 공통 LB와 Autoscaling 경계](LB_AND_SCALING.md),
-[Agent 실행 옵션](AGENT_OPERATIONS.md)을 함께 적용한다.
+[Agent 실행 옵션](../operations/AGENT_OPERATIONS.md)을 함께 적용한다.
 
 ## VM과 컨테이너 비교
 
@@ -38,7 +38,7 @@
 Foreman·Compiler·Smart Proxy·DB를 같은 EC2에 두고 소수 Agent를 검증한다.
 8 vCPU·32 GiB RAM·100 GiB SSD는 공동 배치의 시작 후보이며 확정 사양/성능 보장이 아니다.
 처음에는 1~몇 대부터 연결하고 대표 OS·Role로 확대한다. 단일 서버로 전체 2,000대 처리를 보장하지 않는다.
-백업은 EC2 밖에 보존한다. 설치 입력과 완료 기준은 [단계별 구축](PHASED_ROLLOUT.md)을 따른다.
+백업은 EC2 밖에 보존한다. 설치 입력과 완료 기준은 [단계별 구축](../installation/PHASED_ROLLOUT.md)을 따른다.
 
 ## 2단계: 각 환경의 로컬 DB를 RDS로 이전
 

@@ -1,5 +1,7 @@
 # Foreman / OpenVox 설치 파일
 
+> **관리 서버 현황:** 기존 서버는 Rocky Linux 8 ARM64(`aarch64`)다. Foreman·플러그인·Smart Proxy·OpenVox Server·PostgreSQL의 이 조합 지원 및 패키지 제공은 아직 검증하지 않았다. 기존 bootstrap 서버 입력과 사전 점검은 Ubuntu 24.04 x86_64 예제이므로 그대로 적용하지 않는다. Agent 지원 표와 관리 서버 설치 지원은 별개다.
+
 설정 원본과 실행 단계를 분리한다. 기본 실행은 변경 없는 JSON 계획 출력이며 --apply를 명시해야
 실제 대상에서 적용한다. 이 저장소에서 실제 EC2·NLB·DB·CA를 생성하거나 서비스를 실행하지 않았다.
 
@@ -36,10 +38,10 @@ config/ca-init는 먼저 설치한 openvox-agent의 /opt/puppetlabs/puppet/bin/r
 FOREMAN_BOOTSTRAP_RUBY는 격리 테스트/관리 작업에서 실행 경로를 명시하는 옵션이다.
 서버 answers는 YAML(Psych), JSON, INI 처리에 Ruby 표준 라이브러리만 사용한다.
 
-관리 서버는 Ubuntu 24.04 x86_64, Foreman 5.0.1/OpenVox Server 9.2.0/Agent 9.4.0/로컬 PostgreSQL 16 기준이다.
+기존 서버 설치 실행기는 Ubuntu 24.04 x86_64, Foreman 5.0.1/OpenVox Server 9.2.0/Agent 9.4.0/로컬 PostgreSQL 16 예제 기준이다. 실제 Rocky 8 ARM64용으로 전환하기 전 지원 확인·저장소·패키지·사전 점검 변경이 필요하다.
 Agent는 Ubuntu 22/24/26, Rocky 8/9, AL2023의 x86_64/aarch64에 9.4.0, AL2만 8.33.0을 사용한다.
 지원 입력과 실제 OS 설치·Foreman/OpenVox 9 통합 검증은 다르며 후자는 아직 미검증이다.
-단계별 인프라는 [개발·운영 계획](../docs/PHASED_ROLLOUT.md)을 따른다.
+단계별 인프라는 [개발·운영 계획](../docs/installation/PHASED_ROLLOUT.md)을 따른다.
 
 ## 입력 준비
 
@@ -168,7 +170,7 @@ DB는 아직 localhost/db_manage=true이며 RDS 이전·Server2 설치는 별도
 웹/API는 NLB TLS 443의 ACM → HTTP backend 80, 내부 연동은 TCP 7443 → backend 443을 사용한다. ENC/Facts/Report·Proxy 서비스 인증은
 foreman_service_fqdn:7443의 NLB TCP passthrough로 연결하고 tls.* 자료를 사용한다. Proxy→Puppet API와 Agent는 내장 CA 신원을 사용한다.
 ACM ARN은 [계획 입력](../server/dev.example.yaml)의 NLB 항목에 두며 이 설치 실행기가 AWS에 적용하지 않는다.
-서버 내부용 인증서도 별도로 준비해야 한다. [ACM/내부 TLS](../docs/ACM_AND_BACKEND_TLS.md)를 따른다.
+서버 내부용 인증서도 별도로 준비해야 한다. [ACM/내부 TLS](../docs/architecture/ACM_AND_BACKEND_TLS.md)를 따른다.
 CA 자동 갱신은 이번 단계에서 활성화하지 않는다. 기본 유효기간·만료 감시와 수동 갱신/폐기를 준비하고
 자동 갱신은 선택 버전에서 CA/Agent 동작·백업·CRL 반영까지 검증한 후 활성화한다.
 
@@ -208,19 +210,19 @@ CA 개인키나 인증서 검증 우회, 모든 요청 무조건 자동 서명�
 Agent 인증서 승인 API에 필요한 권한/Proxy 연동은 실제 설치에서 검증한다.
 
 그 후 puppet agent --test --detailed-exitcodes의 0/2와 최신 Foreman Report를 확인하고 정기 실행을 활성화한다.
-Foreman API용 PAT는 Agent mTLS를 대신하지 않으며 [등록 인증 설계](../docs/LOOKUP_AND_REGISTRATION.md)를 따른다.
+Foreman API용 PAT는 Agent mTLS를 대신하지 않으며 [등록 인증 설계](../docs/architecture/LOOKUP_AND_REGISTRATION.md)를 따른다.
 
 ## 중앙 파라미터와 이전 구성
 
 Agent 입력의 deploy_env/team/dr_site/tls는 거부한다. 분류 파라미터는 Foreman에서 관리하고
 examples/foreman-host.json은 등록 자동화의 논리 입력이며 현재 실행기의 JSON이나 실제 API 요청 형식은 아니다.
 기존 Facts 파일은 자동 삭제하지 않는다. 중앙 파라미터/ENC 준비 후 옛 분류 키만 제거하고 다른 Facts는 보존한다.
-기존 외부 CA나 Agent SSL 자료도 자동으로 삭제·재발급하지 않는다. [이전 기준](../docs/LOOKUP_AND_REGISTRATION.md)과
-[장애 대응](../docs/FAILURE_RUNBOOK.md)의 CA 신원·상태 보존을 따른다.
+기존 외부 CA나 Agent SSL 자료도 자동으로 삭제·재발급하지 않는다. [이전 기준](../docs/architecture/LOOKUP_AND_REGISTRATION.md)과
+[장애 대응](../docs/operations/FAILURE_RUNBOOK.md)의 CA 신원·상태 보존을 따른다.
 
 ## user-data 최초 Foreman 등록
 
-[user-data 등록 함수](../docs/USER_DATA_REGISTRATION.md)는 설치 실행기와 별도로 사용한다.
+[user-data 등록 함수](../docs/installation/USER_DATA_REGISTRATION.md)는 설치 실행기와 별도로 사용한다.
 Shell은 `bootstrap/user-data/register.sh`를 source한 뒤 접속·노드·분류 값을 인자로 전달해 `foreman_register`를 호출한다. PAYLOAD는 함수 안에서 생성한다.
 Go는 접속·노드·분류 값을 Config에 채워 `RegisterForeman(ctx, cfg)`를 호출한다. 두 구현은 POST를 한 번만 보낸다.
 입력 파일·plan/apply·Agent 설치는 등록 함수의 실행 조건이 아니다.
@@ -250,4 +252,4 @@ RPM scriptlet은 공급 패키지 정책에 따르므로 최초 등록 전에 �
 동일 NLB의 7443 TCP Target Group은 client IP preservation을 끄고 동일 VM으로 돌아오는 경로를 검증한다.
 7443는 NLB 전용 포트이며 서버의 별도 listener가 아니다.
 
-웹 TG를 HTTP 80으로 전환하기 전 [HTTP offload 필수 확인](../docs/NLB_CONFIGURATION.md#foreman-http-backend-적용-전-필수-확인)을 완료한다. 현재 configure는 프록시 헤더 설정을 자동 적용하지 않는다.
+웹 TG를 HTTP 80으로 전환하기 전 [HTTP offload 필수 확인](../docs/installation/NLB_CONFIGURATION.md#foreman-http-backend-적용-전-필수-확인)을 완료한다. 현재 configure는 프록시 헤더 설정을 자동 적용하지 않는다.

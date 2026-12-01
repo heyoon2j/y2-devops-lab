@@ -3,13 +3,13 @@
 ## 결정과 권장 구조
 
 최초 개발·운영 모두 각자의 내부 NLB + Server1 + 로컬 PostgreSQL 16으로 시작한다.
-[단계별 계획](PHASED_ROLLOUT.md)의 2단계에서 RDS로 이전하고 3단계에서 기존 LB에 Server2를 추가한다.
+[단계별 계획](../installation/PHASED_ROLLOUT.md)의 2단계에서 RDS로 이전하고 3단계에서 기존 LB에 Server2를 추가한다.
 환경별로 별도 LB/endpoint와 신뢰 체계를 두되 같은 IaC 구조와 운영 절차를 사용한다.
 아래는 3단계 개발·운영 각각의 LB 뒤 고정 EC2 2대 목표다. 각 EC2에 Foreman·Compiler를 함께 배치하고
 공용 RDS PostgreSQL Multi-AZ를 권장한다. LB만으로 DB/CA까지 HA가 되는 것은 아니다.
 
 웹/API는 **NLB TLS 443 + ACM → TCP target 80 (HTTP)**, 내부 Foreman 연동은 **TCP 7443 → TCP 443**, Agent는 **TCP 8140 passthrough**를 1단계부터 사용한다.
-[NLB/TG·SG·Health 설정](NLB_CONFIGURATION.md)을 따른다. 웹 HTTP offload의 프록시 헤더 검증은 적용 전 필수다.
+[NLB/TG·SG·Health 설정](../installation/NLB_CONFIGURATION.md)을 따른다. 웹 HTTP offload의 프록시 헤더 검증은 적용 전 필수다.
 [인증서 소유·내부 연동 경로](ACM_AND_BACKEND_TLS.md)가 현재 기준이다.
 
 | 논리 endpoint | listener | target group | 초기 대상 |

@@ -1,5 +1,7 @@
 # 관리 서버 구성 정리
 
+> **관리 서버 현황:** 기존 서버는 Rocky Linux 8 ARM64(`aarch64`)다. Foreman·플러그인·Smart Proxy·OpenVox Server·PostgreSQL의 이 조합 지원 및 패키지 제공은 아직 검증하지 않았다. 기존 bootstrap 서버 입력과 사전 점검은 Ubuntu 24.04 x86_64 예제이므로 그대로 적용하지 않는다. Agent 지원 표와 관리 서버 설치 지원은 별개다.
+
 상태: 구현 전 구성안. 확정한 단계와 권장안·미정 사항을 구분한다.
 실제 VM·네트워크·서버 패키지·인증서를 생성하지 않는다.
 Foreman·Compiler·Smart Proxy 용어는 [그림 설명](ARCHITECTURE_GUIDE.md)을 참고한다.
@@ -24,10 +26,10 @@ Foreman·Compiler·Smart Proxy 용어는 [그림 설명](ARCHITECTURE_GUIDE.md)�
 
 ## 2. 3단계 개발·운영 목표: 고정 EC2 2대 + LB + RDS
 
-1단계는 환경별 LB + Server1 + 로컬 PostgreSQL 16으로 시작한다. [단계별 구축·DB 이전](PHASED_ROLLOUT.md)을 따른다.
+1단계는 환경별 LB + Server1 + 로컬 PostgreSQL 16으로 시작한다. [단계별 구축·DB 이전](../installation/PHASED_ROLLOUT.md)을 따른다.
 2단계는 RDS 이전만 수행하고 아래 2대 구성은 3단계 목표다.
 AWS의 서로 다른 AZ에 전용 EC2 2대를 고정 배치한다. 각 EC2에 Foreman·Puppet 계열
-Server/Compiler·Smart Proxy를 함께 설치하는 안으로 시작한다. 관리 OS 후보는 Ubuntu 24.04 amd64다.
+Server/Compiler·Smart Proxy를 함께 설치하는 안으로 시작한다. 기존 관리 서버는 Rocky Linux 8 ARM64다. 해당 조합의 설치 지원·패키지는 확인 전이다.
 두 Foreman은 로컬 DB를 따로 사용하지 않고 같은 외부 PostgreSQL DB에 연결한다.
 RDS가 필수 제품은 아니지만 DB 복제·장애 전환 운영을 줄이기 위해 RDS PostgreSQL Multi-AZ를 권장한다.
 DB 엔진 버전·필요한 권한/extension은 Foreman 버전과 실제 설치 전에 확인한다.
@@ -161,7 +163,7 @@ DB·CA·키·작업 계층까지 별도 HA 조건을 충족해야 한다.
 3. Agent 실행 주기·분산과 Report/Facts 보존 기간
 4. 관리 EC2 사양·디스크·FQDN·접속 주소와 RDS 버전·사양·보존 기간
 5. Foreman 및 실제 Puppet/OpenVox Server·Agent 버전과 패키지 공급 경로
-   개발·운영 LB 및 확장 경계는 [LB/Scaling](LB_AND_SCALING.md), 실행 옵션은 [Agent 운영](AGENT_OPERATIONS.md) 참조
+   개발·운영 LB 및 확장 경계는 [LB/Scaling](LB_AND_SCALING.md), 실행 옵션은 [Agent 운영](../operations/AGENT_OPERATIONS.md) 참조
 6. ACM/내부 서비스 PKI와 내장 CA 신원, DNS/SAN, 최초 승인·갱신·백업/복구 절차
 7. 설치·서버 구성·코드 승격 자동화의 실행 위치와 인증 방식
 

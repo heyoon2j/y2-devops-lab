@@ -1,7 +1,7 @@
 # Puppet 코드 구성
 
 
-현재 신규 Role 기준은 [서버 Role 구성](ROLES.md)이다. 기존 GPU 흐름은 호환 예제로 유지한다.
+현재 신규 Role 기준은 [서버 Role 구성](../policy/ROLES.md)이다. 기존 GPU 흐름은 호환 예제로 유지한다.
 ## 디렉터리
 
 ```text
@@ -61,13 +61,13 @@ Puppet Server의 `/etc/puppetlabs/code/environments/development/`와
 저장소 전체를 이 경로에 복사하지 않고 이 하위 디렉터리의 내용만 배포한다.
 Puppet Environment는 코드 버전 선택이고 `deploy_env`는 호스트의 환경 파라미터다.
 등록 단계에서 두 값을 함께 지정하고, 공통 Role이 매핑 일치 여부를 검증한다.
-상세 매핑은 [Host Group과 코드 환경](ENVIRONMENTS.md)을 참고한다.
+상세 매핑은 [Host Group과 코드 환경](../architecture/ENVIRONMENTS.md)을 참고한다.
 
 ## Site와 Foreman 분류
 
 `manifests/site.pp`에는 기본 노드 선언만 둔다. Foreman ENC가 적용할 Class를 결정한다.
 Foreman의 `aws`, `gcp`, `kc` Host Group은 CSP만 표현한다. 그룹에는 Class를 배정하지 않고
-각 호스트에 [서버 Role 구성](ROLES.md)의 Role 하나를 배정한다.
+각 호스트에 [서버 Role 구성](../policy/ROLES.md)의 Role 하나를 배정한다.
 Foreman Boolean `puppet_managed`가 필수이며 false이면 Role/Profile의 작업 리소스를 건너뛴다.
 Class가 배정되지 않은 호스트의 Catalog에는 이 프로젝트의 관리 리소스가 없다.
 
@@ -99,7 +99,7 @@ Hiera는 이 최상위 파라미터로 CSP별 데이터를 선택한다. 노드�
 | `profile::example_file` | Hiera 예시 파일 생성·이전 진단 파일 삭제 |
 
 `csp` ENC 파라미터는 `aws/gcp/kc`, `deploy_env` ENC 파라미터는 `dev/prd`만 허용한다.
-지원 코드 범위는 Ubuntu 20.04·22.04·24.04·26.04(`amd64/arm64`), Rocky 8·9와 Amazon Linux 2·2023(`x86_64/aarch64`)다. 실제 패키지/OS 적용은 [호환성 문서](OS_COMPATIBILITY.md)의 별도 검증 대상이다.
+지원 코드 범위는 Ubuntu 20.04·22.04·24.04·26.04(`amd64/arm64`), Rocky 8·9와 Amazon Linux 2·2023(`x86_64/aarch64`)다. 실제 패키지/OS 적용은 [호환성 문서](../installation/OS_COMPATIBILITY.md)의 별도 검증 대상이다.
 `development ↔ dev`, `production ↔ prd` 매핑도 검증한다.
 지원하지 않는 조합은 컴파일을 거부한다. 실제 Agent의 OS 지원은 설치 단계에서 별도 검증한다.
 
@@ -174,14 +174,14 @@ Hiera 데이터에 등록 토큰이나 비밀번호를 저장하지 않는다.
 
 ## Foreman 연결 순서
 
-처음에는 [1단계 단일 개발 서버](PHASED_ROLLOUT.md)를 사용하고 이후 RDS·LB·두 번째 EC2로 확장한다.
+처음에는 [1단계 단일 개발 서버](../installation/PHASED_ROLLOUT.md)를 사용하고 이후 RDS·LB·두 번째 EC2로 확장한다.
 
 1. 개발 NLB와 EC2 1대에 로컬 PostgreSQL·Foreman·Compiler·Smart Proxy를 구성한 뒤,
    사내 인증서 신뢰와 ENC/Facts/Report 연동을 준비한다.
 2. Foreman 전역 Boolean `puppet_managed=true`를 준비한다. 개발 단계에서는 development 코드를 배포하고 Classes를 가져온다.
    운영 HA 구축 시 production을 배포하고 해당 환경의 Classes도 가져온다.
 3. `aws/gcp/kc` Host Group에 같은 값의 `csp` 파라미터를 설정하고, Class는 배정하지 않는다.
-   호스트에 [서버 Role 구성](ROLES.md)의 Role 하나를 배정한다.
+   호스트에 [서버 Role 구성](../policy/ROLES.md)의 Role 하나를 배정한다.
    Host Group의 Puppet Environment는 비워 두고 등록 시 호스트별로 명시한다.
 4. Profile Class는 Role을 통해 포함한다. Hiera로 관리할 파라미터의 Foreman override는 비워 둔다.
 5. 등록 절차에서 호스트의 Puppet Environment와 Agent 코드 환경을 맞추고,
@@ -218,4 +218,4 @@ catalog_test는 임시 코드 환경에서 Catalog를 컴파일한다. service_p
 실제 Foreman API 등록, GPU/MIG 하드웨어 탐지, Ubuntu Agent의 리소스 적용·멱등성은
 이 컴파일 검증에 포함되지 않는다.
 
-[SSH Profile](SSH_PROFILE.md)은 별도 EPP와 Ruby 검증기를 사용한다. 실제 OS에서 접속 검증 전까지 비활성이다.
+[SSH Profile](../policy/SSH_PROFILE.md)은 별도 EPP와 Ruby 검증기를 사용한다. 실제 OS에서 접속 검증 전까지 비활성이다.

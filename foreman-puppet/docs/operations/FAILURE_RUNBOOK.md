@@ -7,7 +7,7 @@
 ## 단계별 장애 판별과 공통 대응
 
 최신 구축 순서는 개발·운영 각각 ① LB+Server1+로컬 DB ② 로컬 DB→RDS ③ Server2 추가/CA 포함
-이중화다. [단계별 계획](PHASED_ROLLOUT.md)을 따른다. 개발 장애 복구에 운영 DB/CA를 섞지 않는다.
+이중화다. [단계별 계획](../installation/PHASED_ROLLOUT.md)을 따른다. 개발 장애 복구에 운영 DB/CA를 섞지 않는다.
 
 | 장애 | 1단계/2단계 | 3단계 | 우선 대응 |
 | --- | --- | --- | --- |
@@ -27,7 +27,7 @@
 5. 복구 후 웹/API·ENC·대표 Agent의 첫/두 번째 적용·최신 Facts/Report·등록·모니터링을 검증한다.
 6. 장애 원인·상태 손실·실제 복구 시간을 기록하고 백업과 재발 방지 항목을 갱신한다.
 
-DB 이전/복구 경계는 [단계별 계획](PHASED_ROLLOUT.md), LB 세부 조건은 [LB 설계](LB_AND_SCALING.md)를
+DB 이전/복구 경계는 [단계별 계획](../installation/PHASED_ROLLOUT.md), LB 세부 조건은 [LB 설계](../architecture/LB_AND_SCALING.md)를
 따른다. 실제 DB 복원·AWS 조작 명령은 환경 정보와 복원 리허설을 준비한 뒤 작성한다.
 
 ## 웹/API·내부 서비스 TLS 장애 구분
@@ -38,7 +38,7 @@ DB 이전/복구 경계는 [단계별 계획](PHASED_ROLLOUT.md), LB 세부 조�
 - 8140/CSR 장애: TCP passthrough·내장 CA 지문/만료/CRL·CA Active를 확인한다.
 - ACM 갱신, backend PKI 갱신, Agent 내장 CA 갱신은 별도 절차다. 인증 자료를 서로 덮어쓰지 않는다.
 
-[구간별 신뢰·인증서 소유](ACM_AND_BACKEND_TLS.md)를 따른다. LB health 통과만으로 인증 연동 정상이라고 판단하지 않는다.
+[구간별 신뢰·인증서 소유](../architecture/ACM_AND_BACKEND_TLS.md)를 따른다. LB health 통과만으로 인증 연동 정상이라고 판단하지 않는다.
 
 ## 포트 분리 후 장애 예시
 
@@ -53,7 +53,7 @@ Server1 전체 장애이면 정상 Foreman2/Puppet2가 신규 연결을 받고, 
 
 앱/DB readiness가 준비돼야 Foreman만 죽은 경우를 감지할 수 있다. 요청 도중 장애는 재연결/다음 실행까지 실패할 수 있다.
 모든 대상 unhealthy 시 NLB fail-open이 가능하며 공통 RDS 장애는 NLB가 복구하지 않는다.
-실제 대상 제외·기존 연결·CA 전환은 [7443 설계의 장애 예시](ACM_AND_BACKEND_TLS.md#장애-예시) 조건으로 리허설한다.
+실제 대상 제외·기존 연결·CA 전환은 [7443 설계의 장애 예시](../architecture/ACM_AND_BACKEND_TLS.md#장애-예시) 조건으로 리허설한다.
 
 ## CA 장애 상세 절차
 
@@ -227,8 +227,8 @@ CA 담당 목록·DNS·백업 작업과 설정 관리가 새 담당 서버를 �
 - 서버 1 중단, 백업 공백, DNS 지연, 서버 2 재시작, 발급 후 복귀 실패 시나리오 리허설
 - 실제 RTO/RPO 확정. 일일 백업 기반 수동 복구를 자동 Active/Standby로 표현하지 않음
 
-관련 설계: [인증서·HA](HA_AND_CERTIFICATES.md), [단계별 구축](PHASED_ROLLOUT.md),
-[LB·접속 경로](LB_AND_SCALING.md), [아키텍처](ARCHITECTURE_GUIDE.md).
+관련 설계: [인증서·HA](../architecture/HA_AND_CERTIFICATES.md), [단계별 구축](../installation/PHASED_ROLLOUT.md),
+[LB·접속 경로](../architecture/LB_AND_SCALING.md), [아키텍처](../architecture/ARCHITECTURE_GUIDE.md).
 근거: [OpenVox 백업·복구](https://docs.openvoxproject.org/openvox-server/latest/backup_restore.html),
 [인증서 갱신·재발급](https://docs.openvoxproject.org/openvox-server/9.x/certificate_renewal.html),
 [CRL 반영](https://docs.openvoxproject.org/openvox-server/latest/crl_refresh.html).

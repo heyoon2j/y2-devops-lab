@@ -3,9 +3,9 @@
 호출자가 접속·노드·분류 값을 함수 인자로 전달하면 함수 안에서 JSON을 만든다.
 함수는 POST /api/hosts를 한 번 보내고 성공/실패만 반환한다.
 
-- [Shell 함수](../bootstrap/user-data/register.sh): 함수 인자 → jq로 JSON 생성 → curl
-- [Go 함수](../bootstrap/user-data/go/register.go): Config 입력 → json.Marshal → net/http
-- [전체 Shell 예시](../bootstrap/examples/register.sh): 변수 설정·PAT 조회·함수 호출
+- [Shell 함수](../../bootstrap/user-data/register.sh): 함수 인자 → jq로 JSON 생성 → curl
+- [Go 함수](../../bootstrap/user-data/go/register.go): Config 입력 → json.Marshal → net/http
+- [전체 Shell 예시](../../bootstrap/examples/register.sh): 변수 설정·PAT 조회·함수 호출
 
 ## Shell
 
@@ -72,7 +72,7 @@ team/dr_site를 생략하면 상위 값이 상속될 수 있다. 명시적 null�
 
 등록 함수의 FOREMAN_CA_CERT/Go CACert는 **NLB ACM 인증서의 발급 체인**을 검증하는 번들이다.
 공개 ACM 체인은 OS CA 번들, ACM Private CA/가져온 인증서는 해당 발급 CA를 준비한다.
-서버 설치 입력의 tls.ca_cert는 backend 서비스 CA로 별도다. [구간별 TLS](ACM_AND_BACKEND_TLS.md)를 따른다.
+서버 설치 입력의 tls.ca_cert는 backend 서비스 CA로 별도다. [구간별 TLS](../architecture/ACM_AND_BACKEND_TLS.md)를 따른다.
 
 ## 반환과 범위
 

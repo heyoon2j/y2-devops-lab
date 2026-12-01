@@ -1,36 +1,16 @@
 # Foreman / Puppet 아키텍처
 
 
-현재 신규 Role 기준은 [서버 Role 구성](docs/ROLES.md)이다. 기존 GPU 흐름은 호환 예제로 유지한다.
-서버 용어와 배치, 설치 버전·보안 업데이트 정책은 [구성·아키텍처 그림](docs/ARCHITECTURE_GUIDE.md)부터 읽는다.
 
-그림으로 읽는 순서는 [파일 따라가기](docs/WALKTHROUGH.md)를 참고한다.
-구축 전 결정할 서버 배치·설치·네트워크 항목은 [관리 서버 구성](docs/SERVER_TOPOLOGY.md)을 참고한다.
-AWS 개발 1,000~2,000대·운영 약 250대의 단계별 구성은 [규모와 용량 계획](docs/CAPACITY_PLAN.md)을 참고한다.
-[설정 조회·등록 확인 관계도](docs/LOOKUP_AND_REGISTRATION.md)는 Facts·Role·Hiera·Report와 로컬 진단 파일의 차이를 설명한다.
-[Facts와 Foreman 정책의 분리 기준](docs/LOOKUP_AND_REGISTRATION.md#11-facts와-foreman-관리-정책을-분리하는-이유)에 항목별 저장 위치·변경 방법과 Role을 중앙에서 관리하는 이유를 정리했다.
+Foreman으로 노드를 분류하고 OpenVox로 서버 설정을 지속 관리한다.
+문서 진입점은 **[문서 안내](docs/README.md)**이며 아키텍처 → 구축 → 정책 → 운영 순서로 읽는다.
 
-이미지 빌드·user-data·지속 관리의 구분과 코드 배포 순서는 [배포·지속 관리](docs/DEPLOYMENT_MODEL.md)를 참고한다.
-서비스는 [설정 변경 시 검증·반영](docs/SERVICE_CHANGE_POLICY.md)을 Puppet이 담당하고,
-상시 생존·응답 감시와 알림은 Zabbix에 맡긴다.
+**현재 관리 서버는 Rocky Linux 8 ARM64(`aarch64`)다.** 이 조합의 Foreman/OpenVox 설치 지원은 검증 전이며,
+기존 Ubuntu 24.04 x86_64용 설치 예제·사전 점검을 그대로 실행하지 않는다.
 
-[개발·운영 공통 LB/확장 경계](docs/LB_AND_SCALING.md)와
-[Agent 실행 옵션](docs/AGENT_OPERATIONS.md)은 서버 구축 전 운영 정책 초안이다.
-
-실제 적용·제외 스위치와 서비스별 정책 사용법은 [관리 제어](docs/MANAGEMENT_CONTROLS.md)를 참고한다.
-
-Role별 최초 설정·지속 관리·미관리 전환은 [Role 수명 주기](docs/ROLE_LIFECYCLE.md)를 참고한다.
-
-요청한 Banner·패스워드·root 로그인 설정은 [SSH Profile](docs/SSH_PROFILE.md)에 정리했다. 기본 비활성이다.
-
-현재 구축 순서는 **개발·운영 각각 LB + Server1 + 로컬 DB → RDS 이전 → Server2 추가·이중화**이다.
-[단계별 구축과 DB 이전](docs/PHASED_ROLLOUT.md)에 다음 작업과 전환 기준을 정리했다.
-
-1단계 설치 기준·입력 표본·사전 점검은 [개발 서버 설치 준비](docs/DEV_SERVER_INSTALL.md)를 따른다.
-
-관리 서버 OS와 대상 Agent의 지원 범위는 [OS·엔진 호환성](docs/OS_COMPATIBILITY.md)에서 구분한다.
-
-관리 서버/Agent의 저장소·설치·설정 실행 파일은 [bootstrap](bootstrap/README.md)에 분리했다. 기본은 변경 없는 계획 출력이며 실제 설치 검증 전이다.
+구축 순서는 개발·운영 각각 **NLB + Server1 + 로컬 DB → RDS → Server2 추가·이중화**다.
+[설치 준비](docs/installation/DEV_SERVER_INSTALL.md)에서 현재 미확정 항목을 확인한다.
+[bootstrap](bootstrap/README.md)은 최초 설치 실행기와 입력·템플릿, `site-modules/`와 `data/`는 지속 관리 코드와 값이다.
 
 ## 목적과 범위
 
@@ -41,10 +21,10 @@ KC는 이 프로젝트의 CSP 식별자이며 구체적인 공급자 연동은 �
 
 이 디렉터리는 아키텍처 문서와 초기 Puppet 코드 환경을 포함한다.
 Foreman/Puppet 설치, 등록 템플릿, GPU/MIG Custom Fact 수집기 및 실제 클라우드 배포는 후속 단계다.
-코드 구성과 적용 절차는 [Puppet 코드 구성](docs/PUPPET_CODE.md)을 참고한다.
-[Host Group과 코드 환경](docs/ENVIRONMENTS.md), [이중화와 인증서](docs/HA_AND_CERTIFICATES.md)에 운영 설계를 정리한다.
+코드 구성과 적용 절차는 [Puppet 코드 구성](docs/operations/PUPPET_CODE.md)을 참고한다.
+[Host Group과 코드 환경](docs/architecture/ENVIRONMENTS.md), [이중화와 인증서](docs/architecture/HA_AND_CERTIFICATES.md)에 운영 설계를 정리한다.
 
-[CSP별 시스템 정책](docs/SYSTEM_POLICIES.md)에 OS 범위·팀 Fact·KC 전용 DNS/NTP와 후속 Profile 계획을 정리한다.
+[CSP별 시스템 정책](docs/policy/SYSTEM_POLICIES.md)에 OS 범위·팀 Fact·KC 전용 DNS/NTP와 후속 Profile 계획을 정리한다.
 
 ## 분류 원칙
 
@@ -142,7 +122,7 @@ gpu:
 ### Ubuntu 24.04 최초 등록 입력 예시
 
 다음은 등록 자동화에 전달할 논리 입력이며 실제 Foreman API 요청 형식은 아니다.
-최초 등록 실행기는 [user-data 등록](docs/USER_DATA_REGISTRATION.md)에 구현했다. deploy_env/team/dr_site의 외부 Facts 파일은 생성하지 않는다.
+최초 등록 실행기는 [user-data 등록](docs/installation/USER_DATA_REGISTRATION.md)에 구현했다. deploy_env/team/dr_site의 외부 Facts 파일은 생성하지 않는다.
 
 ```yaml
 host_group: aws
@@ -157,7 +137,7 @@ parameters:
 
 csp=aws는 Host Group에서 상속한다. 이후 환경·팀·DR 사이트·Role 변경은 Foreman 웹/API에서
 수행하며 서버의 최초 user-data 값으로 다시 덮어쓰지 않는다.
-자동 수집 Facts는 OS·Arch·GPU/MIG이며, [파라미터와 Facts의 분리 기준](docs/LOOKUP_AND_REGISTRATION.md)을 따른다.
+자동 수집 Facts는 OS·Arch·GPU/MIG이며, [파라미터와 Facts의 분리 기준](docs/architecture/LOOKUP_AND_REGISTRATION.md)을 따른다.
 
 ## 구성 요소와 연결
 
@@ -189,7 +169,7 @@ Facts와 Report는 일반적인 Puppet 연동에서 Agent → Puppet Server → 
 
 ## 등록 및 적용 순서
 
-1. Foreman 전역 Boolean `puppet_managed=true`를 준비하고, `aws`, `gcp`, `kc` Host Group을 생성하고 각각 같은 이름의 `csp` 파라미터를 설정한 뒤 Classes를 가져온다. 각 호스트에 [서버 Role 구성](docs/ROLES.md)의 Role 하나를 배정한다.
+1. Foreman 전역 Boolean `puppet_managed=true`를 준비하고, `aws`, `gcp`, `kc` Host Group을 생성하고 각각 같은 이름의 `csp` 파라미터를 설정한 뒤 Classes를 가져온다. 각 호스트에 [서버 Role 구성](docs/policy/ROLES.md)의 Role 하나를 배정한다.
 2. Puppet Server의 ENC, Facts 업로드, Report 업로드 연동을 구성한다.
 3. 클라우드 생성 단계에서 Host Group, 환경, 접속 대상과 고유한 certname을 결정한다.
 4. user-data가 입력값을 검증하고 환경 파라미터 파일을 생성한다.
@@ -241,7 +221,7 @@ Host Group이 CSP만 표현하므로, 같은 CSP에서 모든 노드에 적용�
 user-data에는 환경에 맞는 접속 대상을 전달한다. 노드가 보낸 환경 파라미터 자체는
 등록 권한이나 운영 인증서 발급을 허가하는 근거로 사용하지 않는다.
 
-NLB Listener·Target Group·SG 설정은 [NLB 설정](docs/NLB_CONFIGURATION.md)을 참조한다. 웹 HTTP offload는 적용 전 Foreman 프록시 설정 검증이 필요하다.
+NLB Listener·Target Group·SG 설정은 [NLB 설정](docs/installation/NLB_CONFIGURATION.md)을 참조한다. 웹 HTTP offload는 적용 전 Foreman 프록시 설정 검증이 필요하다.
 
 ## 통신 및 등록 조건
 
@@ -285,7 +265,7 @@ Foreman에서 실행을 유도하는 Remote Execution은 선택 기능이며 별
 초기 코드는 Puppet 8.10.0에서 Catalog 컴파일로 검증했다.
 실제 Foreman 연동, Agent 적용과 멱등성 검증은 아직 수행하지 않았다.
 
-서버·LB·DB·인증·CA 장애 시 복구·DNS 전환·복귀 절차는 [장애 대응](docs/FAILURE_RUNBOOK.md)을 따른다.
+서버·LB·DB·인증·CA 장애 시 복구·DNS 전환·복귀 절차는 [장애 대응](docs/operations/FAILURE_RUNBOOK.md)을 따른다.
 최초 Server1의 내장 CA 구성은 bootstrap에 반영했고 백업·승계 자동화와 실서버 검증은 후속 작업이다.
 
 ## 추후 TODO
@@ -303,14 +283,14 @@ Foreman에서 실행을 유도하는 Remote Execution은 선택 기능이며 별
 당장 준비할 항목은 Foreman의 deploy_env/team/dr_site API 배정 및 null·상속·ENC 전달 검증,
 GPU/MIG 자동 수집 및 조회 실패 처리, 최초 Foreman API 등록과 중복/응답 유실 시 수동 확인 절차다.
 Facts 개수를 더 늘리기보다 현재 항목의 수집·변경·등록 흐름을 먼저 검증한다.
-user-data/자동 수집/외부 Facts의 차이는 [분리 기준과 수집 방식](docs/LOOKUP_AND_REGISTRATION.md)을 따른다.
+user-data/자동 수집/외부 Facts의 차이는 [분리 기준과 수집 방식](docs/architecture/LOOKUP_AND_REGISTRATION.md)을 따른다.
 
 현재 우선 경로는 **user-data의 등록 스크립트가 Foreman API를 직접 호출**하는 방식이다.
-API 인증은 [등록 인증 설계](docs/LOOKUP_AND_REGISTRATION.md#최초-user-data-등록의-api-인증)에서
-권장한 전용 계정+유효기간이 있는 PAT를 기준으로 검토한다. 등록 실행기는 [user-data 등록](docs/USER_DATA_REGISTRATION.md)에 구현했으며 실제 개발 서버 통합 검증이 다음 단계다.
+API 인증은 [등록 인증 설계](docs/architecture/LOOKUP_AND_REGISTRATION.md#최초-user-data-등록의-api-인증)에서
+권장한 전용 계정+유효기간이 있는 PAT를 기준으로 검토한다. 등록 실행기는 [user-data 등록](docs/installation/USER_DATA_REGISTRATION.md)에 구현했으며 실제 개발 서버 통합 검증이 다음 단계다.
 
-최초 등록은 [Bash/Go 직접 API 구현](docs/USER_DATA_REGISTRATION.md)을 제공한다. Bash 함수는 curl+jq를,
+최초 등록은 [Bash/Go 직접 API 구현](docs/installation/USER_DATA_REGISTRATION.md)을 제공한다. Bash 함수는 curl+jq를,
 Go 함수는 net/http를 사용한다. 기존 Ruby 등록 실행기는 제거했으며 두 구현은 함수 입력값으로 JSON을 생성하고 POST를 한 번 보낸다. overwrite=false는 함수에서 고정한다.
 
 1단계부터 같은 NLB의 웹 443(ACM)·내부 연동 7443(TCP → 443)·Agent 8140(TCP)을 사용한다.
-[구간별 인증서·설치 연결 경로](docs/ACM_AND_BACKEND_TLS.md)를 따른다.
+[구간별 인증서·설치 연결 경로](docs/architecture/ACM_AND_BACKEND_TLS.md)를 따른다.

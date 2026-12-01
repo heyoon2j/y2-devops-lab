@@ -1,12 +1,12 @@
 # 파일로 따라가는 개발 GPU 서버 예시
 
 
-현재 신규 Role 기준은 [서버 Role 구성](ROLES.md)이다. 기존 GPU 흐름은 호환 예제로 유지한다.
+현재 신규 Role 기준은 [서버 Role 구성](../policy/ROLES.md)이다. 기존 GPU 흐름은 호환 예제로 유지한다.
 [설정 조회·등록 확인 관계도](LOOKUP_AND_REGISTRATION.md)에서 키/경로 조회와 등록 성공 판정 기준을 이어서 확인할 수 있다.
 
 ## 1. 서버 생성과 Foreman 등록
 
-아래는 user-data 등록 자동화에 전달할 논리 입력이다. 실행 가능한 등록 입력과 명령은 [user-data 등록](USER_DATA_REGISTRATION.md)을 따른다.
+아래는 user-data 등록 자동화에 전달할 논리 입력이다. 실행 가능한 등록 입력과 명령은 [user-data 등록](../installation/USER_DATA_REGISTRATION.md)을 따른다.
 변수만 선언한다고 Foreman에 자동 배정되지는 않는다.
 
 ```text
@@ -88,7 +88,7 @@ Agent는 Catalog에 기록된 리소스와 의존 관계를 따라 적용한다.
 
 ## 4. 실제 파일 내용 연결
 
-[`role/manifests/gpu_svr.pp`](../site-modules/role/manifests/gpu_svr.pp):
+[`role/manifests/gpu_svr.pp`](../../site-modules/role/manifests/gpu_svr.pp):
 
 ```puppet
 class role::gpu_svr {
@@ -97,7 +97,7 @@ class role::gpu_svr {
 }
 ```
 
-[`data/common.yaml`](../data/common.yaml)의 값:
+[`data/common.yaml`](../../data/common.yaml)의 값:
 
 ```yaml
 profile::packages::packages:
@@ -122,7 +122,7 @@ Ubuntu 24.04 개발 GPU 서버
 일반 서버도 같은 공통 설정을 받지만 GPU Profile을 포함하지 않는다.
 운영 노드는 `production` 코드 환경에서 CSP+환경 → CSP → `prd.yaml` → 공통 순으로 조회한다.
 현재 환경별 파일과 CSP별 파일에 예시 파일 내용을 덮어쓰는 값이 없어 같은 공통값을 사용한다.
-Foreman Host Group은 `csp=aws`를 ENC로 전달해야 하며, 상세 계층은 [CSP별 정책](SYSTEM_POLICIES.md)을 참고한다.
+Foreman Host Group은 `csp=aws`를 ENC로 전달해야 하며, 상세 계층은 [CSP별 정책](../policy/SYSTEM_POLICIES.md)을 참고한다.
 
 검증은 Catalog 컴파일까지 수행했으며, 위 결과는 실제 노드 적용 후 확인할 기대 상태다.
 

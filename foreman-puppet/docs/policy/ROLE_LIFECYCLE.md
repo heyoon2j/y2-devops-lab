@@ -74,7 +74,7 @@ Foreman 내장 필드나 API 인자를 정의한 것이 아니다. team 파라�
    0은 변경 없음도 의미하므로 예상 Profile/리소스가 포함되고 관리가 활성화되었는지 함께 확인한다.
 6. 일반/팀 서버는 동일 Role과 true를 유지한다. 미관리 대상만 아래 절차로 전환한다.
 
-상세 신원·Report 확인 기준은 [등록 확인 설계](LOOKUP_AND_REGISTRATION.md)의
+상세 신원·Report 확인 기준은 [등록 확인 설계](../architecture/LOOKUP_AND_REGISTRATION.md)의
 부트스트랩 성공 판정을 따른다. API 업로드 지연은 시간·횟수 제한 내에서 기다린다.
 
 ## 미관리 전환과 실패 처리
@@ -90,7 +90,7 @@ Foreman 내장 필드나 API 인자를 정의한 것이 아니다. team 파라�
   위 순서로 일시적인 잘못된 조합을 피한다.
 - 이미 내려받은 true Catalog나 진행 중인 적용은 Foreman 파라미터 변경으로 취소되지 않는다.
   진행 중 실행이 끝난 뒤 전환하고, 새 제외 Catalog가 적용된 Report까지 확인해야 전환 완료다.
-- 전환 확인은 서버의 새 Catalog를 사용한다. 캐시 실패 정책도 [Agent 운영](AGENT_OPERATIONS.md)을 따른다.
+- 전환 확인은 서버의 새 Catalog를 사용한다. 캐시 실패 정책도 [Agent 운영](../operations/AGENT_OPERATIONS.md)을 따른다.
 
 미관리 전환은 파일 삭제·설정 원복·Agent 중단이 아니다. 이후 빈 작업 Catalog로
 Facts/Report 수집을 유지한다. 서비스 상시 감시와 알림은 Zabbix가 담당한다.
@@ -107,7 +107,7 @@ Facts/Report 수집을 유지한다. 서비스 상시 감시와 알림은 Zabbix
 | --- | --- |
 | Role·공통/팀 Profile 구성, 적용 제외 스위치 | 코드 구현 및 Catalog 검증 완료 |
 | 최초/지속 관리에서 동일 Profile·Hiera 사용 | 현재 코드 구조로 가능 |
-| user-data 설치·등록, 최초 실행 자동화 | [최초 등록 실행기](USER_DATA_REGISTRATION.md) 구현. 인증서·최초 적용/Report 통합 자동화는 후속 |
+| user-data 설치·등록, 최초 실행 자동화 | [최초 등록 실행기](../installation/USER_DATA_REGISTRATION.md) 구현. 인증서·최초 적용/Report 통합 자동화는 후속 |
 | 성공 Report 검증·목표/단계 저장·미관리 전환 API | 후속 구현 |
 | 실제 OS에서 최초 적용 → 제외 → 재실행 검증 | 후속 검증 |
 
