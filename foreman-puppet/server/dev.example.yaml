@@ -9,9 +9,10 @@ aws:
   subnet_id: null
   security_group_id: null
 host:
-  os: ubuntu
-  version: "24.04"
-  architecture: amd64
+  os: rocky
+  version: "9"
+  architecture: aarch64
+  platform_validation: pending_rpm_support_and_installer_port
   fqdn: null
   private_ip: null
   proposed_vcpu: 8

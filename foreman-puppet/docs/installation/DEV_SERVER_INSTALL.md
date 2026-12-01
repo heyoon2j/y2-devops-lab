@@ -2,7 +2,7 @@
 
 폐쇄망 환경이므로 [오프라인 설치 준비](OFFLINE_INSTALLATION.md)를 먼저 따른다. 현재 온라인 설치 실행기를 그대로 적용하지 않는다.
 
-> **관리 서버 현황:** 기존 서버는 Rocky Linux 8 ARM64(`aarch64`)다. Foreman·플러그인·Smart Proxy·OpenVox Server·PostgreSQL의 이 조합 지원 및 패키지 제공은 아직 검증하지 않았다. 기존 bootstrap 서버 입력과 사전 점검은 Ubuntu 24.04 x86_64 예제이므로 그대로 적용하지 않는다. Agent 지원 표와 관리 서버 설치 지원은 별개다.
+> **관리 서버 현황:** 관리 서버 전환 목표는 Rocky Linux 9 ARM64(`aarch64`)다. Foreman·플러그인·Smart Proxy·OpenVox Server·PostgreSQL의 이 조합 지원 및 패키지 제공은 아직 검증하지 않았다. 기존 bootstrap 서버 입력과 사전 점검은 Ubuntu 24.04 x86_64 예제이므로 그대로 적용하지 않는다. Agent 지원 표와 관리 서버 설치 지원은 별개다.
 
 현재 단계는 설치 입력과 사전 점검 준비다. EC2 생성·원격 접속·패키지 설치·CA 초기화는
 아직 하지 않았다. [3단계 구축 계획](PHASED_ROLLOUT.md)의 첫 단계만 다룬다.
@@ -24,16 +24,16 @@
 | 항목 | 준비 기준 | 상태 |
 | --- | --- | --- |
 | 구성 | 개발 LB + Server1에 Foreman·Compiler·Smart Proxy·로컬 PostgreSQL 16. 운영도 별도 같은 1단계 적용 | 합의 완료 |
-| 관리 OS | Rocky Linux 8 ARM64 (`aarch64`) | 사용자 확인. 전체 관리 서버 조합 지원·패키지 검증 전 |
+| 관리 OS | Rocky Linux 9 ARM64 (`aarch64`) | 사용자 요청 전환 목표. OS 재설치/이전·전체 관리 서버 조합 검증 전 |
 | 서버 자원 | 8 vCPU·32 GiB RAM·100 GiB SSD | 소수 Agent 검증용 후보, 성능 보장 아님 |
 | Foreman | 5.0.1 | 공식 설치 경로 확인, 정확한 패키지 revision 미고정 |
 | Puppet 계열 엔진 | OpenVox Server 9.2.0 / Agent 9.4.0, AL2 Agent 8.33.0 | 제품·계열 선택, 통합 검증 전 |
-| DB | PostgreSQL 16 계획, 로컬 전용 | Rocky 8 ARM64 저장소·의존성·설치 검증 전 |
+| DB | PostgreSQL 16 계획, 로컬 전용 | Rocky 9 ARM64 저장소·의존성·설치 검증 전 |
 | 기존 서버 | 사용자가 서버 보유 확인. 새 EC2 생성 제외 | OS·아키텍처 확인 완료. 실제 FQDN·AWS 위치·CPU/RAM 확인 대기 |
 | 인증서 | NLB ACM + backend 내부 서비스 인증서 + Agent 내장 CA, 각각 SAN·신뢰 검증 | 첫 연결 전 필요 |
 | 최초 Agent | Ubuntu 24.04 1대, development/dev, role::base | 실제 노드 미정 |
 
-이하 Ubuntu Quickstart·패키지 자료는 기존 예제 작성 근거다. Rocky 8 ARM64 지원 근거로 사용하지 않는다.
+이하 Ubuntu Quickstart·패키지 자료는 기존 예제 작성 근거다. Rocky 9 ARM64 지원 근거로 사용하지 않는다.
 Foreman 공식 Quickstart는 Ubuntu 24.04와 OpenVox 8 저장소 경로를 제공한다.
 OpenVox는 Puppet 호환 프로젝트이며 실제 제품/패키지명은 구분한다. OpenVox 설치 문서는
 9 계열도 안내하고 8은 EOL 전 critical/security 수정 대상으로 설명한다. 여기서는 Foreman의
@@ -57,7 +57,7 @@ Hiera나 foreman-installer가 자동으로 읽는 파일이 아니다. null은 �
 대체해 실제 설치하지 않는다. 비밀번호·관리 토큰·개인키는 기록하지 않는다.
 
 [server-preflight.sh](../../scripts/server-preflight.sh)는 대상 개발 VM에서 실행하는 읽기 전용 점검이다.
-현재는 Ubuntu 24.04 x86_64만 통과하도록 구현돼 있어 Rocky 8 ARM64에서 실패한다. OS 지원 검증 후 스크립트를 수정하기 전에는 적용 준비 완료로 판단하지 않는다. 아래는 기존 예제이며 실제 다섯 이름을 인자로 전달하는 형식만 참고한다. 아래 이름은 형식 설명용이며 스크립트는 예시 도메인을 거부한다.
+현재는 Ubuntu 24.04 x86_64만 통과하도록 구현돼 있어 Rocky 9 ARM64에서 실패한다. OS 지원 검증 후 스크립트를 수정하기 전에는 적용 준비 완료로 판단하지 않는다. 아래는 기존 예제이며 실제 다섯 이름을 인자로 전달하는 형식만 참고한다. 아래 이름은 형식 설명용이며 스크립트는 예시 도메인을 거부한다.
 
 ```sh
 bash scripts/server-preflight.sh --help
@@ -82,7 +82,7 @@ bash scripts/server-preflight.sh \
 
 1. 기존 서버의 실제 입력·제품을 확정하고 사전 점검을 수행한다. 기존 업무·설치 이력이
    있으면 덮어쓰지 않고 전용 관리 서버로 사용할 수 있는지 먼저 확인한다.
-2. 승인한 저장소 키/공급 경로를 구성하고 Rocky 8 ARM64에서 dnf repoquery 등으로 Foreman·installer·Proxy·
+2. 승인한 저장소 키/공급 경로를 구성하고 Rocky 9 ARM64에서 dnf repoquery 등으로 Foreman·installer·Proxy·
    엔진·PostgreSQL의 정확한 후보 버전/의존성을 기록한다. 기존 Puppet/OpenVox 패키지를
    임의로 교체하지 않는다. 운영은 같은 검증 버전을 재현한다.
 3. 설치할 installer의 옵션에서 로컬 DB·Foreman Puppet 플러그인·Puppet Server 및
@@ -101,3 +101,14 @@ Foreman 웹/API는 NLB ACM, backend/Proxy 서비스는 별도 내부 인증서, 
 VM에서 새 7443 프로세스를 띄우지 않는다. 서비스 TG의 client IP preservation 해제와 readiness는 별도 확인한다.
 
 웹 TLS offload 적용 전 [HTTP 80 프록시 설정 검증](NLB_CONFIGURATION.md#foreman-http-backend-적용-전-필수-확인)을 완료한다. 현재 installer 템플릿은 이 헤더 설정을 자동 적용하지 않는다.
+
+## Rocky 9 ARM64 전환 입력
+
+관리 서버 목표는 Rocky 9 ARM64이며 기존 Rocky 8에서의 OS 전환을 수행한 상태는 아니다.
+[server-rocky9.json](../../bootstrap/examples/server-rocky9.json)은 새 플랫폼용 입력 초안이다.
+기존 [server.json](../../bootstrap/examples/server.json)은 Ubuntu 예제이며 덮어쓰지 않았다.
+새 입력은 OS/CPU만 지정하고 RPM 이름·저장소·버전은 확정하지 않았다. 특히 PostgreSQL 패키지는
+공급 저장소가 결정되지 않아 package_versions에서 제외했다. 이를 완성된 설치 목록으로 사용하지 않는다.
+현재 관리 서버 실행기는 Ubuntu 전용이므로 Rocky 입력을 거부한다. 해당 제한을 수동 삭제하지 않는다.
+공식 EL9 aarch64 패키지 지원 → 접근 가능한 사내 저장소/반입 RPM 구분 → YUM 템플릿·RPM 목록·
+설치/설정/사전 점검 코드 전환 → 오프라인 검증 순으로 완료해야 실제 설치할 수 있다.

@@ -1,9 +1,10 @@
 # 폐쇄망 설치 준비와 검증
 
-실제 관리 서버는 Rocky Linux 8 ARM64 (`aarch64`)이며 인터넷에 연결하지 않는다.
-외부에서 패키지·의존성·검증 자료를 준비해 반입하고 내부 저장소 또는 로컬 저장소로 설치한다.
+관리 서버 목표는 Rocky Linux 9 ARM64 (`aarch64`)이며 외부 저장소 접근이 제한된다.
+서버에서 접근 가능한 사내/승인 저장소는 직접 사용하고, 접근 불가한 패키지·의존성만 외부에서 준비해 반입한다.
+내부 저장소와 반입 로컬 저장소를 함께 사용해 의존성을 검증한다. 아래 전체 번들 절차는 외부 반입이 필요한 부분에 적용한다.
 **폐쇄망에서 쓸 수 있다는 것과 해당 OS/CPU에 제품이 지원된다는 것은 별개다.**
-현재 저장소에는 완성된 오프라인 설치 번들이 없다. Foreman/OpenVox의 Rocky 8 ARM64 지원과 RPM 제공부터 확인해야 한다.
+현재 저장소에는 완성된 오프라인 설치 번들이 없다. Foreman/OpenVox의 Rocky 9 ARM64 지원과 RPM 제공부터 확인해야 한다.
 기존 bootstrap은 관리 서버 Ubuntu 전용이며 외부 URL·저장소 갱신을 사용하므로 폐쇄망 서버에서 실행하지 않는다.
 
 ## 1. 내부 서버 현황 수집
@@ -24,13 +25,13 @@ RPM 목록에는 내부 패키지명이 포함될 수 있으므로 보고서는 
 
 | 구성 요소 | 확인할 사항 |
 | --- | --- |
-| Foreman·installer·Smart Proxy | EL8 aarch64 저장소 제공, 해당 Foreman 버전의 지원 OS |
+| Foreman·installer·Smart Proxy | EL9 aarch64 저장소 제공, 해당 Foreman 버전의 지원 OS |
 | foreman_puppet 플러그인 | Foreman 버전과 Ruby/RPM 의존성 |
-| OpenVox Server·Agent | EL8 aarch64 패키지, Server·Agent 버전 호환성 |
-| PostgreSQL | Foreman 지원 버전, EL8 aarch64 저장소·module 충돌 |
+| OpenVox Server·Agent | EL9 aarch64 패키지, Server·Agent 버전 호환성 |
+| PostgreSQL | Foreman 지원 버전, EL9 aarch64 저장소·module 충돌 |
 | httpd·Java·Ruby 및 기타 의존성 | 선택한 패키지가 요구하는 전체 의존성·module stream |
 
-확인되지 않은 패키지에 EL9 RPM이나 x86_64 RPM을 대체 사용하지 않는다. 패키지가 없으면 다운로드로 해결되지 않는다.
+확인되지 않은 패키지에 다른 EL 메이저 버전 RPM이나 x86_64 RPM을 대체 사용하지 않는다. 패키지가 없으면 다운로드로 해결되지 않는다.
 이 경우 관리 서버 OS/CPU 또는 제품 버전 변경을 결정하고 나서 설치 코드를 수정한다.
 기존 `bootstrap/config/packages/foreman.json`의 `postgresql-16` 등은 Ubuntu용 예제이며 Rocky RPM 목록이 아니다.
 
@@ -55,7 +56,7 @@ x86_64 PC에서 CPU 옵션만 바꾸는 방법은 의존성·module·실행 검�
 번들은 다음처럼 관리한다. 서버용과 대상 Agent용 번들은 OS·CPU·버전별로 분리한다.
 
 ```text
-bundle-rocky8-aarch64/
+bundle-rocky9-aarch64/
 ├── repo/                  # RPM·repodata·필요한 module metadata
 ├── keys/                  # 검증된 공급자 GPG 공개키
 ├── manifests/             # 고정 NEVRA·저장소/키 출처·module stream
@@ -69,7 +70,7 @@ bundle-rocky8-aarch64/
 
 1. 해시·키 지문·RPM 서명을 재검증한다. 서명 검사를 끄거나 `--nogpgcheck`로 우회하지 않는다.
 2. `file://` 로컬 repo 또는 폐쇄망 내부 HTTPS repo를 구성하고 승인된 GPG 키를 지정한다.
-3. 모든 외부 repo를 비활성화하고 반입 repo만으로 트랜잭션을 검토한다. 기존 서버 패키지/DB를 임의 교체하지 않는다.
+3. 접근 불가한 외부 repo를 비활성화하고 승인된 내부 repo와 반입 repo만으로 트랜잭션을 검토한다. 기존 서버 패키지/DB를 임의 교체하지 않는다.
 4. 검증된 오프라인 설치 절차로 Foreman·OpenVox·DB를 설치하고 실제 버전·로그를 기록한다.
 5. DNS·시간 동기화·CA 발급·Foreman/Smart Proxy 연동·테스트 Agent의 Catalog/Report·재적용 무변경을 확인한다.
 6. NLB 443→80의 프록시 설정·로그인·PAT와 7443/8140 인증서 경로를 각각 확인한다.

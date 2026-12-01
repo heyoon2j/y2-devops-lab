@@ -1,6 +1,6 @@
 # 문서 안내
 
-현재 관리 서버는 **Rocky Linux 8 ARM64 (`aarch64`)**다. 관리 서버의 Foreman/OpenVox/DB 조합은 검증 전이다.
+현재 관리 서버 목표는 **Rocky Linux 9 ARM64 (`aarch64`)**다. 관리 서버의 Foreman/OpenVox/DB 조합은 검증 전이다.
 기존 Ubuntu 서버용 bootstrap 입력·사전 점검은 참고 예제이며 그대로 적용하지 않는다.
 설치 지원 확인과 설치 코드 변경은 다음 구축 작업에서 수행한다. 이 문서 정리는 지원 검증 완료를 의미하지 않는다.
 
