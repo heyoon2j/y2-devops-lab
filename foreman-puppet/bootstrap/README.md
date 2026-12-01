@@ -1,5 +1,7 @@
 # Foreman / OpenVox 설치 파일
 
+폐쇄망 환경이므로 [오프라인 설치 준비](../docs/installation/OFFLINE_INSTALLATION.md)를 먼저 따른다. 현재 온라인 설치 실행기를 그대로 적용하지 않는다.
+
 > **관리 서버 현황:** 기존 서버는 Rocky Linux 8 ARM64(`aarch64`)다. Foreman·플러그인·Smart Proxy·OpenVox Server·PostgreSQL의 이 조합 지원 및 패키지 제공은 아직 검증하지 않았다. 기존 bootstrap 서버 입력과 사전 점검은 Ubuntu 24.04 x86_64 예제이므로 그대로 적용하지 않는다. Agent 지원 표와 관리 서버 설치 지원은 별개다.
 
 설정 원본과 실행 단계를 분리한다. 기본 실행은 변경 없는 JSON 계획 출력이며 --apply를 명시해야

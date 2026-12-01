@@ -1,5 +1,7 @@
 # 1단계 개발 서버 설치 준비
 
+폐쇄망 환경이므로 [오프라인 설치 준비](OFFLINE_INSTALLATION.md)를 먼저 따른다. 현재 온라인 설치 실행기를 그대로 적용하지 않는다.
+
 > **관리 서버 현황:** 기존 서버는 Rocky Linux 8 ARM64(`aarch64`)다. Foreman·플러그인·Smart Proxy·OpenVox Server·PostgreSQL의 이 조합 지원 및 패키지 제공은 아직 검증하지 않았다. 기존 bootstrap 서버 입력과 사전 점검은 Ubuntu 24.04 x86_64 예제이므로 그대로 적용하지 않는다. Agent 지원 표와 관리 서버 설치 지원은 별개다.
 
 현재 단계는 설치 입력과 사전 점검 준비다. EC2 생성·원격 접속·패키지 설치·CA 초기화는

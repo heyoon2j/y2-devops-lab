@@ -1,5 +1,7 @@
 # Foreman / Puppet 아키텍처
 
+폐쇄망 환경이므로 [오프라인 설치 준비](docs/installation/OFFLINE_INSTALLATION.md)를 먼저 따른다. 현재 온라인 설치 실행기를 그대로 적용하지 않는다.
+
 
 
 Foreman으로 노드를 분류하고 OpenVox로 서버 설정을 지속 관리한다.

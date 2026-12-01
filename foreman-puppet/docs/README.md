@@ -4,6 +4,8 @@
 기존 Ubuntu 서버용 bootstrap 입력·사전 점검은 참고 예제이며 그대로 적용하지 않는다.
 설치 지원 확인과 설치 코드 변경은 다음 구축 작업에서 수행한다. 이 문서 정리는 지원 검증 완료를 의미하지 않는다.
 
+폐쇄망 구축은 [오프라인 설치 준비](installation/OFFLINE_INSTALLATION.md)부터 확인한다. 현재 온라인 bootstrap은 그대로 실행하지 않는다.
+
 ## 먼저 읽는 순서
 
 1. [전체 아키텍처](architecture/ARCHITECTURE_GUIDE.md): Foreman·Smart Proxy·Compiler 역할과 배치
@@ -56,6 +58,7 @@ docs/
 
 | 문서 | 내용 |
 | --- | --- |
+| [OFFLINE_INSTALLATION.md](installation/OFFLINE_INSTALLATION.md) | 폐쇄망 수집·다운로드·반입·검증 순서 |
 | [DEV_SERVER_INSTALL.md](installation/DEV_SERVER_INSTALL.md) | 1단계 개발 서버 설치 준비 |
 | [NLB_CONFIGURATION.md](installation/NLB_CONFIGURATION.md) | NLB · Target Group 설정 |
 | [OS_COMPATIBILITY.md](installation/OS_COMPATIBILITY.md) | 관리 대상 OS와 엔진 선택 |
