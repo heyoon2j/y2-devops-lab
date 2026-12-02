@@ -1,44 +1,27 @@
 # 문서 안내
 
-현재 관리 서버 목표는 **Rocky Linux 9 ARM64 (`aarch64`)**다. 관리 서버의 Foreman/OpenVox/DB 조합은 검증 전이다.
-Ubuntu용 server.json은 참고 예제다. Rocky 9는 server-rocky9.json으로 계획을 확인하고 패키지·저장소를 확정한다.
-Rocky 9 코드 분기는 구현했으며 제품 지원·실제 설치 확인은 다음 구축 작업에서 수행한다. 이 문서 정리는 지원 검증 완료를 의미하지 않는다.
+처음에는 아래 세 문서만 보면 된다.
 
-폐쇄망 구축은 [오프라인 설치 준비](installation/OFFLINE_INSTALLATION.md)부터 확인한다. 폐쇄망에서는 existing 저장소 모드와 로컬 GPG 키를 지정한다.
+| 순서 | 문서 | 알 수 있는 것 |
+| --- | --- | --- |
+| 1 | [디렉터리 안내](DIRECTORY_GUIDE.md) | 폴더 역할·어느 파일을 수정하는지 |
+| 2 | [설치 시작 안내](../bootstrap/README.md) | 입력 준비·plan·설치 순서 |
+| 3 | [전체 아키텍처](architecture/ARCHITECTURE_GUIDE.md) | Foreman·OpenVox·Agent 연결 구조 |
 
-## 먼저 읽는 순서
+## 지금 필요한 문서
 
-1. [전체 아키텍처](architecture/ARCHITECTURE_GUIDE.md): Foreman·Smart Proxy·Compiler 역할과 배치
-2. [OS 호환성](installation/OS_COMPATIBILITY.md): 관리 서버와 대상 Agent의 지원 범위 구분
-3. [단계별 구축](installation/PHASED_ROLLOUT.md) → [개발 서버 설치 준비](installation/DEV_SERVER_INSTALL.md)
-4. [NLB 설정](installation/NLB_CONFIGURATION.md): Listener·Target Group·SG·초기 헬스 체크
-5. [Role 정책](policy/ROLES.md) → [파일 따라가기](architecture/WALKTHROUGH.md)
-6. [배포와 지속 관리](operations/DEPLOYMENT_MODEL.md) → [장애 대응](operations/FAILURE_RUNBOOK.md)
+- 패키지 반입: [폐쇄망 절차](installation/OFFLINE_INSTALLATION.md) · [맥북 작업 AI 요청서](installation/MACOS_RPM_BUNDLE_AI_REQUEST.md)
+- 네트워크: [NLB·Target Group·SG](installation/NLB_CONFIGURATION.md)
+- 설정 정책: [Role](policy/ROLES.md) · [적용 제외](policy/MANAGEMENT_CONTROLS.md)
+- 운영 중 문제: [장애 대응](operations/FAILURE_RUNBOOK.md)
+- 세부 분류표·예제·TODO: [프로젝트 상세 참고](architecture/PROJECT_REFERENCE.md)
 
-## 디렉터리 역할
+문서는 architecture(설계), installation(구축), policy(정책), operations(운영)에 있다.
+각 문서의 그림은 해당 주제의 설명이며, NLB 실제 설정값은 NLB 설정 문서에서 확인한다.
 
-```text
-docs/
-├── README.md         # 문서 목차·읽는 순서·기준 문서
-├── architecture/     # 구성 요소·관계도·배치·인증서·이중화 설계
-├── installation/     # OS 확인·설치 준비·등록·NLB 구성 절차
-├── policy/           # Role·적용 제외·서비스·SSH 관리 정책
-└── operations/       # 코드 배포·Agent 운영·장애 대응
-```
+<details>
+<summary>전체 문서 목록 — 필요할 때 펼치기</summary>
 
-프로젝트 전체에서 `bootstrap/`은 최초 설치·등록, `site-modules/`는 Puppet 코드,
-`data/`는 Hiera 설정값, `server/`는 인프라 계획 입력, `tests/`는 검증을 담당한다.
-
-## 주제별 기준 문서
-
-- NLB Listener/TG·SG·Health 설정은 **NLB_CONFIGURATION.md**, 인증서 소유와 통신 경계는 **ACM_AND_BACKEND_TLS.md**를 기준으로 한다.
-- 서버 배치는 **SERVER_TOPOLOGY.md**, 구축 단계·DB 이전은 **PHASED_ROLLOUT.md**를 기준으로 한다.
-- Facts와 Foreman 파라미터의 분리는 **LOOKUP_AND_REGISTRATION.md**, Role 목록은 **ROLES.md**를 기준으로 한다.
-- 장애 시 실행 절차는 **FAILURE_RUNBOOK.md**를 기준으로 한다. 다른 문서의 그림·예시는 기준 문서를 보충한다.
-- 웹은 NLB TLS 443 → HTTP 80, 내부 Foreman 연동은 TCP 7443 → HTTPS 443, Agent는 TCP 8140 passthrough다.
-  웹 HTTP offload의 HTTPS 인식·헤더 설정과 앱/DB readiness는 아직 실제 검증 전이다.
-
-## 문서 목록
 
 ### 아키텍처
 
@@ -86,3 +69,5 @@ docs/
 | [FAILURE_RUNBOOK.md](operations/FAILURE_RUNBOOK.md) | 장애 대응 |
 | [PUPPET_CODE.md](operations/PUPPET_CODE.md) | Puppet 코드 구성 |
 
+
+</details>

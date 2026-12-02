@@ -101,12 +101,12 @@ Foreman에서 Role을 교체하면 다음 Agent 요청에서 Server가 새 분�
 별도 선언이 필요하다. 현재 등록 함수는 overwrite=false로 신규 생성만 요청하고, 기존 호스트는 충돌로 처리한다. 신원/정책 확인은 관리 측에서 수행한다.
 
 현재 Hiera와 Catalog는 중앙 파라미터를 사용한다. 등록 실행기는 구현했으며, 실제 Foreman UI/API에서 null·상속·ENC
-전달 확인, 실제 Agent 적용은 후속 검증이다. sandbox는 [추후 TODO](../../README.md#추후-todo)다.
+전달 확인, 실제 Agent 적용은 후속 검증이다. sandbox는 [추후 TODO](PROJECT_REFERENCE.md#추후-todo)다.
 
 ### 최초 user-data 등록의 API 인증
 
 현재 [등록 실행기](../installation/USER_DATA_REGISTRATION.md)는 별도 등록 서비스 없이 user-data에서 Foreman API를 직접
-호출한다. 공통 등록 서비스는 [추후 TODO](../../README.md#추후-todo)다.
+호출한다. 공통 등록 서비스는 [추후 TODO](PROJECT_REFERENCE.md#추후-todo)다.
 
 권장 인증은 **등록 전용 Foreman 계정 + 만료일을 설정한 Personal Access Token(PAT) + HTTPS**다.
 PAT는 해당 계정 비밀번호 대신 사용하며 API의 HTTP Basic 인증에 사용자명:PAT로 전달한다.
