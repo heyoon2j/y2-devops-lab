@@ -10,6 +10,32 @@
 Foreman·installer·Proxy·플러그인·OpenVox는 외부 다운로드와 의존성 확인이 필요하다.
 맥북 작업을 다른 AI에게 맡길 때는 [요청서](../docs/installation/MACOS_RPM_BUNDLE_AI_REQUEST.md)를 전달한다.
 
+### 설치할 패키지
+
+아래는 **Rocky 9 관리 서버 설치 스크립트가 요청하는 RPM 패키지명**이다.
+
+| RPM 패키지명 | 역할 | 버전 기준 | 준비 방법 |
+| --- | --- | --- | --- |
+| `foreman` | 웹·API·노드 관리 | 5.0.1 | 외부 다운로드·반입 |
+| `foreman-installer` | 설치·설정 도구 | Foreman과 호환되는 전체 RPM 버전 확인 | 외부 다운로드·반입 |
+| `foreman-proxy` | Smart Proxy | Foreman과 호환되는 전체 RPM 버전 확인 | 외부 다운로드·반입 |
+| `rubygem-foreman_puppet` | Foreman Puppet 플러그인 | Foreman과 호환되는 전체 RPM 버전 확인 | 외부 다운로드·반입 |
+| `openvox-server` | Catalog 생성·Agent 통신·내장 CA | 9.2.0 | 외부 다운로드·반입 |
+| `openvox-agent` | 관리 서버 런타임·Agent | 9.4.0 | 외부 다운로드·반입 |
+| `postgresql-server` | 로컬 DB | 16.x AppStream | 내부 저장소 조회 가능, 16.x 여부 확인 필요 |
+
+이름의 `_`와 `-`를 그대로 사용한다. `foreman_puppet`은 플러그인 이름이며 위 표는 RPM 이름이다.
+Ubuntu의 `ruby-foreman-puppet`·`postgresql-16`, PGDG의 `postgresql16-server`와 혼용하지 않는다.
+실제 EL9 aarch64/noarch 제공과 정확한 VERSION-RELEASE는 아직 검증 전이며 조회 결과로 입력의 핀을 채운다.
+
+Rocky 대상 노드에는 `openvox-agent`만 요청한다. 관리 서버용 Foreman·Proxy·DB는 설치하지 않는다.
+
+설치 실행기의 사전 도구는 `bash`, `jq`, `gnupg2`, `openssl`, `coreutils`, `util-linux`, `rpm`, `dnf`다.
+온라인 키 다운로드를 사용할 때는 `curl`도 필요하다. 반입·사내 저장소로 먼저 준비하고, config에 쓰는 Ruby는 OpenVox 내장 런타임을 사용한다.
+표는 직접 요청할 제품 패키지 목록이다. Apache·Java·관련 라이브러리 등 전체 의존성 RPM은
+`dnf download --resolve --alldeps`로 함께 해결하며 실제 목록을 번들 manifest에 기록한다.
+
+
 ## 2. 입력 작성
 
 프로젝트 루트 `foreman-puppet/`에서 실행한다.

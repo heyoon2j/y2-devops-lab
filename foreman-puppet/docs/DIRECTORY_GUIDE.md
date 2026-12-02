@@ -66,6 +66,7 @@ foreman-puppet/
 | 하려는 일 | 먼저 볼 곳 |
 | --- | --- |
 | 지금 Rocky 서버 설치 | `bootstrap/examples/server-rocky9.json`을 복사한 실제 입력 파일 |
+| 설치할 패키지명 확인 | [설치 패키지 표](../bootstrap/README.md#설치할-패키지) |
 | 설치할 패키지 추가 | `bootstrap/config/packages/`의 해당 목록 + 입력의 정확한 버전 |
 | 설치된 관리 서버의 설정 변경 | `bootstrap/config/server/` 템플릿 |
 | Agent가 접속할 Puppet/CA 주소 변경 | Agent 입력 파일과 `bootstrap/config/agent/puppet.conf.tmpl` |
