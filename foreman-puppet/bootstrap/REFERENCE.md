@@ -4,7 +4,7 @@
 
 폐쇄망 환경이므로 [오프라인 설치 준비](../docs/installation/OFFLINE_INSTALLATION.md)를 먼저 따른다. 폐쇄망에서는 existing 저장소 모드와 로컬 GPG 키를 지정한다.
 
-> **관리 서버 현황:** 관리 서버 전환 목표는 Rocky Linux 9 ARM64(`aarch64`)다. Foreman·플러그인·Smart Proxy·OpenVox Server·PostgreSQL의 이 조합 지원 및 패키지 제공은 아직 검증하지 않았다. bootstrap·설정·사전 점검은 Rocky 9 ARM64 입력을 처리한다. 기존 server.json은 Ubuntu 예제로 보존하며 Rocky는 server-rocky9.json을 사용한다. 실제 RPM 제공·설치는 미검증이다. Agent 지원 표와 관리 서버 설치 지원은 별개다.
+> **관리 서버 현황:** 관리 서버 전환 목표는 Rocky Linux 9 x86_64다. Foreman·플러그인·Smart Proxy·OpenVox Server·PostgreSQL의 이 조합 지원 및 패키지 제공은 아직 검증하지 않았다. bootstrap·설정·사전 점검은 Rocky 9 x86_64 입력을 처리한다. 기존 server.json은 Ubuntu 예제로 보존하며 Rocky는 server-rocky9.json을 사용한다. 실제 RPM 제공·설치는 미검증이다. Agent 지원 표와 관리 서버 설치 지원은 별개다.
 
 설정 원본과 실행 단계를 분리한다. 기본 실행은 변경 없는 JSON 계획 출력이며 --apply를 명시해야
 실제 대상에서 적용한다. 이 저장소에서 실제 EC2·NLB·DB·CA를 생성하거나 서비스를 실행하지 않았다.
@@ -42,7 +42,7 @@ config/ca-init는 먼저 설치한 openvox-agent의 /opt/puppetlabs/puppet/bin/r
 FOREMAN_BOOTSTRAP_RUBY는 격리 테스트/관리 작업에서 실행 경로를 명시하는 옵션이다.
 서버 answers는 YAML(Psych), JSON, INI 처리에 Ruby 표준 라이브러리만 사용한다.
 
-기존 Ubuntu 서버 예제는 Ubuntu 24.04 x86_64, Foreman 5.0.1/OpenVox Server 9.2.0/Agent 9.4.0/로컬 PostgreSQL 16 예제 기준이다. Rocky 9 ARM64는 별도 입력과 RPM 분기를 사용하며 실제 지원·패키지 검증은 필요하다.
+기존 Ubuntu 서버 예제는 Ubuntu 24.04 x86_64, Foreman 5.0.1/OpenVox Server 9.2.0/Agent 9.4.0/로컬 PostgreSQL 16 예제 기준이다. Rocky 9 x86_64는 별도 입력과 RPM 분기를 사용하며 실제 지원·패키지 검증은 필요하다.
 Agent는 Ubuntu 22/24/26, Rocky 8/9, AL2023의 x86_64/aarch64에 9.4.0, AL2만 8.33.0을 사용한다.
 지원 입력과 실제 OS 설치·Foreman/OpenVox 9 통합 검증은 다르며 후자는 아직 미검증이다.
 단계별 인프라는 [개발·운영 계획](../docs/installation/PHASED_ROLLOUT.md)을 따른다.
@@ -258,11 +258,11 @@ RPM scriptlet은 공급 패키지 정책에 따르므로 최초 등록 전에 �
 
 웹 TG를 HTTP 80으로 전환하기 전 [HTTP offload 필수 확인](../docs/installation/NLB_CONFIGURATION.md#foreman-http-backend-적용-전-필수-확인)을 완료한다. 현재 configure는 프록시 헤더 설정을 자동 적용하지 않는다.
 
-Rocky 9 ARM64 전환용 입력 초안은 [server-rocky9.json](examples/server-rocky9.json)이다. 필수 저장소·키·핀을 채우기 전에는 적용이 차단된다. RPM 저장소·DB 패키지·기존 실행기 전환 사항은 [설치 준비](../docs/installation/DEV_SERVER_INSTALL.md#rocky-9-arm64-전환-입력)를 따른다.
+Rocky 9 x86_64 전환용 입력 초안은 [server-rocky9.json](examples/server-rocky9.json)이다. 필수 저장소·키·핀을 채우기 전에는 적용이 차단된다. RPM 저장소·DB 패키지·기존 실행기 전환 사항은 [설치 준비](../docs/installation/DEV_SERVER_INSTALL.md#rocky-9-x86_64-전환-입력)를 따른다.
 
-## Rocky 9 ARM64와 반입 RPM 저장소
+## Rocky 9 x86_64와 반입 RPM 저장소
 
-관리 서버 repo/install/config/ca-init과 preflight는 Rocky 9 aarch64를 허용한다. 제품 패키지의 실제 제공·통합 설치는 아직 검증 전이다.
+관리 서버 repo/install/config/ca-init과 preflight는 Rocky 9 x86_64를 허용한다. 제품 패키지의 실제 제공·통합 설치는 아직 검증 전이다.
 Python은 추가하지 않는다. repo/install은 Bash+jq·curl(온라인 키 사용 시)·GPG·RPM·DNF를, config는 OpenVox에 포함된 Ruby를 사용한다.
 
 ```sh
@@ -300,4 +300,4 @@ foreman-installer의 추가 의존성 설치에는 이 DNF 명령줄 허용 목�
 
 Rocky는 `config/packages/foreman-rpm.json`을 사용한다. PostgreSQL 16 AppStream 선택·module 충돌은
 관리자가 사전 검토하며 스크립트가 module 전환이나 DB 재초기화를 자동 실행하지 않는다.
-정확한 RPM 이름·지원 버전·aarch64 제공은 사내/공식 repoquery로 확인한 뒤 핀을 채운다.
+정확한 RPM 이름·지원 버전·x86_64 제공은 사내/공식 repoquery로 확인한 뒤 핀을 채운다.

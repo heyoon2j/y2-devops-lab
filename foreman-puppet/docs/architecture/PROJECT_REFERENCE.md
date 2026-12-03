@@ -9,7 +9,7 @@
 Foreman으로 노드를 분류하고 OpenVox로 서버 설정을 지속 관리한다.
 문서 진입점은 **[문서 안내](../README.md)**이며 아키텍처 → 구축 → 정책 → 운영 순서로 읽는다.
 
-**관리 서버 전환 목표는 Rocky Linux 9 ARM64(`aarch64`)다.** 이 조합의 Foreman/OpenVox 설치 지원은 검증 전이며,
+**관리 서버 전환 목표는 Rocky Linux 9 x86_64다.** 이 조합의 Foreman/OpenVox 설치 지원은 검증 전이며,
 Rocky 9는 bootstrap/examples/server-rocky9.json을 사용하며 실제 설치 검증 후 적용한다.
 
 구축 순서는 개발·운영 각각 **NLB + Server1 + 로컬 DB → RDS → Server2 추가·이중화**다.

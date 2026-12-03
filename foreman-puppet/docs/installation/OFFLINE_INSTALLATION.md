@@ -1,12 +1,12 @@
 # 폐쇄망 설치 준비와 검증
 
-관리 서버 목표는 Rocky Linux 9 ARM64 (`aarch64`)이며 외부 저장소 접근이 제한된다.
+관리 서버 목표는 Rocky Linux 9 x86_64이며 외부 저장소 접근이 제한된다.
 서버에서 접근 가능한 사내/승인 저장소는 직접 사용하고, 접근 불가한 패키지·의존성만 외부에서 준비해 반입한다.
 내부 저장소와 반입 로컬 저장소를 함께 사용해 의존성을 검증한다. 아래 전체 번들 절차는 외부 반입이 필요한 부분에 적용한다.
 **폐쇄망에서 쓸 수 있다는 것과 해당 OS/CPU에 제품이 지원된다는 것은 별개다.**
 제품별 RPM 이름·준비 방법은 [설치 패키지 표](../../bootstrap/README.md#설치할-패키지)를 기준으로 한다.
-현재 저장소에는 완성된 오프라인 설치 번들이 없다. Foreman/OpenVox의 Rocky 9 ARM64 지원과 RPM 제공부터 확인해야 한다.
-bootstrap은 Rocky 9 ARM64와 existing 저장소 모드를 지원한다. 로컬 키와 승인된 repo ID를 지정하고 plan을 검토한 뒤 실행한다.
+현재 저장소에는 완성된 오프라인 설치 번들이 없다. Foreman/OpenVox의 Rocky 9 x86_64 지원과 RPM 제공부터 확인해야 한다.
+bootstrap은 Rocky 9 x86_64와 existing 저장소 모드를 지원한다. 로컬 키와 승인된 repo ID를 지정하고 plan을 검토한 뒤 실행한다.
 
 ## 1. 내부 서버 현황 수집
 
@@ -26,22 +26,22 @@ RPM 목록에는 내부 패키지명이 포함될 수 있으므로 보고서는 
 
 | 구성 요소 | 확인할 사항 |
 | --- | --- |
-| Foreman·installer·Smart Proxy | EL9 aarch64 저장소 제공, 해당 Foreman 버전의 지원 OS |
+| Foreman·installer·Smart Proxy | EL9 x86_64 저장소 제공, 해당 Foreman 버전의 지원 OS |
 | foreman_puppet 플러그인 | Foreman 버전과 Ruby/RPM 의존성 |
-| OpenVox Server·Agent | EL9 aarch64 패키지, Server·Agent 버전 호환성 |
-| PostgreSQL | Foreman 지원 버전, EL9 aarch64 저장소·module 충돌 |
+| OpenVox Server·Agent | EL9 x86_64 패키지, Server·Agent 버전 호환성 |
+| PostgreSQL | Foreman 지원 버전, EL9 x86_64 저장소·module 충돌 |
 | httpd·Java·Ruby 및 기타 의존성 | 선택한 패키지가 요구하는 전체 의존성·module stream |
 
-확인되지 않은 패키지에 다른 EL 메이저 버전 RPM이나 x86_64 RPM을 대체 사용하지 않는다. 패키지가 없으면 다운로드로 해결되지 않는다.
+확인되지 않은 패키지에 다른 EL 메이저 버전 RPM이나 aarch64 RPM을 대체 사용하지 않는다. 패키지가 없으면 다운로드로 해결되지 않는다.
 이 경우 관리 서버 OS/CPU 또는 제품 버전 변경을 결정하고 나서 설치 코드를 수정한다.
-`foreman.json`은 Ubuntu용이다. Rocky RPM 목록은 `bootstrap/config/packages/foreman-rpm.json`이며 실제 ARM64 제공·revision을 확인한다.
+`foreman.json`은 Ubuntu용이다. Rocky RPM 목록은 `bootstrap/config/packages/foreman-rpm.json`이며 실제 x86_64 제공·revision을 확인한다.
 
 ## 3. 외부 다운로드 환경에서 번들 생성
 
 맥북에서 다른 AI에게 준비를 맡길 때는 [컨테이너 번들 작업 요청서](MACOS_RPM_BUNDLE_AI_REQUEST.md)를 전달한다.
 
-지원 확인 후 **내부와 같은 Rocky 세부 버전·aarch64·module stream**의 외부 VM을 준비한다.
-x86_64 PC에서 CPU 옵션만 바꾸는 방법은 의존성·module·실행 검증을 대신하지 않는다.
+지원 확인 후 **내부와 같은 Rocky 세부 버전·x86_64·module stream**의 외부 VM을 준비한다.
+Apple Silicon 맥북에서 받더라도 다운로드 컨테이너는 linux/amd64로 실행한다. ARM64 다운로드 환경과 혼용하지 않는다.
 
 1. 승인된 공식 저장소와 GPG 공개키를 준비하고 별도 공식 경로로 키 지문을 확인한다.
 2. 정확한 `name-epoch:version-release.arch` 설치 목록을 고정한다. OS 의존성과 도구도 포함한다.
@@ -59,7 +59,7 @@ x86_64 PC에서 CPU 옵션만 바꾸는 방법은 의존성·module·실행 검�
 번들은 다음처럼 관리한다. 서버용과 대상 Agent용 번들은 OS·CPU·버전별로 분리한다.
 
 ```text
-bundle-rocky9-aarch64/
+bundle-rocky9-x86_64/
 ├── repo/                  # RPM·repodata·필요한 module metadata
 ├── keys/                  # 검증된 공급자 GPG 공개키
 ├── manifests/             # 고정 NEVRA·저장소/키 출처·module stream
@@ -83,6 +83,6 @@ OS RPM뿐 아니라 설치 중 가져오는 모듈/추가 아티팩트가 있는
 
 ## 다음 작업
 
-우선 플랫폼 보고서와 외부 다운로드용 Rocky ARM64 VM 준비 여부를 확인한다.
+우선 플랫폼 보고서와 외부 다운로드용 Rocky x86_64 VM 준비 여부를 확인한다.
 그다음 공식 패키지 지원 표와 정확한 다운로드 버전을 확정하고 기존 저장소 모드로 실제 설치를 검증한다.
 실제 RPM 다운로드·서명 검증·설치 테스트는 아직 수행하지 않았다.

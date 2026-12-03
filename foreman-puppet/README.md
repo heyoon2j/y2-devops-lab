@@ -10,10 +10,10 @@ Foreman에서 노드를 분류하고, OpenVox Agent가 서버 설정을 주기�
 
 ## 현재 준비 상태
 
-- 관리 서버 목표: **Rocky Linux 9 ARM64**, 개발·운영 각각 NLB + Server1 + 로컬 DB로 시작
+- 관리 서버 목표: **Rocky Linux 9 x86_64**, 개발·운영 각각 NLB + Server1 + 로컬 DB로 시작
 - 서버가 직접 받을 수 있는 패키지는 내부 저장소 사용, 나머지는 외부에서 받아 반입
 - PostgreSQL만 내부 조회 가능하다고 확인했으며 **16.x 여부는 확인 필요**
-- Rocky 설치 코드의 계획 테스트는 통과했지만, 실제 ARM64 패키지 제공·설치·통합은 미검증
+- Rocky 설치 코드의 계획 테스트는 통과했지만, 실제 x86_64 패키지 제공·설치·통합은 미검증
 
 맥북에서 번들을 준비하려면 [AI 전달용 요청서](docs/installation/MACOS_RPM_BUNDLE_AI_REQUEST.md)를 사용한다.
 

@@ -1,6 +1,6 @@
 # 설치 시작 안내
 
-관리 서버 기준은 **Rocky Linux 9 ARM64**다. 이 페이지에서는 입력을 준비하고 실행 순서만 확인한다.
+관리 서버 기준은 **Rocky Linux 9 x86_64**다. 이 페이지에서는 입력을 준비하고 실행 순서만 확인한다.
 [전체 디렉터리 설명](../docs/DIRECTORY_GUIDE.md) · [설치 상세 참고](REFERENCE.md)
 
 ## 1. 패키지 준비
@@ -26,7 +26,7 @@ Foreman·installer·Proxy·플러그인·OpenVox는 외부 다운로드와 의�
 
 이름의 `_`와 `-`를 그대로 사용한다. `foreman_puppet`은 플러그인 이름이며 위 표는 RPM 이름이다.
 Ubuntu의 `ruby-foreman-puppet`·`postgresql-16`, PGDG의 `postgresql16-server`와 혼용하지 않는다.
-실제 EL9 aarch64/noarch 제공과 정확한 VERSION-RELEASE는 아직 검증 전이며 조회 결과로 입력의 핀을 채운다.
+실제 EL9 x86_64/noarch 제공과 정확한 VERSION-RELEASE는 아직 검증 전이며 조회 결과로 입력의 핀을 채운다.
 
 Rocky 대상 노드에는 `openvox-agent`만 요청한다. 관리 서버용 Foreman·Proxy·DB는 설치하지 않는다.
 
@@ -80,7 +80,7 @@ Foreman/OpenVox 설정 단계는 같은 전체 구성의 진입점이므로 둘�
 
 ## 적용 전에 남은 확인
 
-실제 EL9 ARM64 패키지 제공·의존성·PostgreSQL 16 stream·PKI를 검증한다.
+실제 EL9 x86_64 패키지 제공·의존성·PostgreSQL 16 stream·PKI를 검증한다.
 installer가 추가 설치에 사용할 활성 저장소도 승인 저장소로 제한한다.
 웹 HTTP 80의 프록시 설정·CA 서명·첫 Agent 적용은 별도로 검증한다.
 세부 조건·키 권한·저장소 설정은 [설치 상세 참고](REFERENCE.md)에 있다.

@@ -137,7 +137,7 @@ module Bootstrap
       allowed = { 'ubuntu' => %w[22.04 24.04 26.04], 'rocky' => %w[8 9], 'amzn' => %w[2 2023] }
       errors << 'Unsupported OS/version' unless allowed.fetch(id, []).include?(version)
       errors << 'Unsupported architecture' unless %w[x86_64 aarch64].include?(arch)
-      errors << 'Management server requires Rocky 9 aarch64 or legacy Ubuntu 24.04 x86_64' unless action == 'agent-config' || [%w[ubuntu 24.04 x86_64], %w[rocky 9 aarch64]].include?([id, version, arch])
+      errors << 'Management server requires Rocky 9 x86_64 or legacy Ubuntu 24.04 x86_64' unless action == 'agent-config' || [%w[ubuntu 24.04 x86_64], %w[rocky 9 x86_64]].include?([id, version, arch])
     end
     def render(name, values)
       result = File.read(File.join(config_root, name)).gsub(/\{\{([a-z][a-z0-9_]*)\}\}/) do

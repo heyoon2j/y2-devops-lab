@@ -2,7 +2,7 @@
   "os": {
     "id": "rocky",
     "version": "9",
-    "architecture": "aarch64"
+    "architecture": "x86_64"
   },
   "host_fqdn": null,
   "foreman_fqdn": null,

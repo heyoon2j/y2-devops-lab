@@ -41,7 +41,7 @@
 
 | 문서 | 내용 |
 | --- | --- |
-| [MACOS_RPM_BUNDLE_AI_REQUEST.md](installation/MACOS_RPM_BUNDLE_AI_REQUEST.md) | 맥북 ARM64 컨테이너 번들 생성을 AI에게 맡기는 요청서 |
+| [MACOS_RPM_BUNDLE_AI_REQUEST.md](installation/MACOS_RPM_BUNDLE_AI_REQUEST.md) | 맥북 x86_64 컨테이너 번들 생성을 AI에게 맡기는 요청서 |
 | [OFFLINE_INSTALLATION.md](installation/OFFLINE_INSTALLATION.md) | 폐쇄망 수집·다운로드·반입·검증 순서 |
 | [DEV_SERVER_INSTALL.md](installation/DEV_SERVER_INSTALL.md) | 1단계 개발 서버 설치 준비 |
 | [NLB_CONFIGURATION.md](installation/NLB_CONFIGURATION.md) | NLB · Target Group 설정 |

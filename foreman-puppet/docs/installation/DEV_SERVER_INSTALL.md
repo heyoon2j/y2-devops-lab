@@ -2,7 +2,7 @@
 
 폐쇄망 환경이므로 [오프라인 설치 준비](OFFLINE_INSTALLATION.md)를 먼저 따른다. 폐쇄망에서는 existing 저장소 모드와 로컬 GPG 키를 지정한다.
 
-> **관리 서버 현황:** 관리 서버 전환 목표는 Rocky Linux 9 ARM64(`aarch64`)다. Foreman·플러그인·Smart Proxy·OpenVox Server·PostgreSQL의 이 조합 지원 및 패키지 제공은 아직 검증하지 않았다. bootstrap·설정·사전 점검은 Rocky 9 ARM64 입력을 처리한다. 기존 server.json은 Ubuntu 예제로 보존하며 Rocky는 server-rocky9.json을 사용한다. 실제 RPM 제공·설치는 미검증이다. Agent 지원 표와 관리 서버 설치 지원은 별개다.
+> **관리 서버 현황:** 관리 서버 전환 목표는 Rocky Linux 9 x86_64다. Foreman·플러그인·Smart Proxy·OpenVox Server·PostgreSQL의 이 조합 지원 및 패키지 제공은 아직 검증하지 않았다. bootstrap·설정·사전 점검은 Rocky 9 x86_64 입력을 처리한다. 기존 server.json은 Ubuntu 예제로 보존하며 Rocky는 server-rocky9.json을 사용한다. 실제 RPM 제공·설치는 미검증이다. Agent 지원 표와 관리 서버 설치 지원은 별개다.
 
 현재 단계는 설치 입력과 사전 점검 준비다. EC2 생성·원격 접속·패키지 설치·CA 초기화는
 아직 하지 않았다. [3단계 구축 계획](PHASED_ROLLOUT.md)의 첫 단계만 다룬다.
@@ -24,16 +24,16 @@
 | 항목 | 준비 기준 | 상태 |
 | --- | --- | --- |
 | 구성 | 개발 LB + Server1에 Foreman·Compiler·Smart Proxy·로컬 PostgreSQL 16. 운영도 별도 같은 1단계 적용 | 합의 완료 |
-| 관리 OS | Rocky Linux 9 ARM64 (`aarch64`) | 사용자 요청 전환 목표. OS 재설치/이전·전체 관리 서버 조합 검증 전 |
+| 관리 OS | Rocky Linux 9 x86_64 | 사용자 요청 전환 목표. OS 재설치/이전·전체 관리 서버 조합 검증 전 |
 | 서버 자원 | 8 vCPU·32 GiB RAM·100 GiB SSD | 소수 Agent 검증용 후보, 성능 보장 아님 |
 | Foreman | 5.0.1 | 공식 설치 경로 확인, 정확한 패키지 revision 미고정 |
 | Puppet 계열 엔진 | OpenVox Server 9.2.0 / Agent 9.4.0, AL2 Agent 8.33.0 | 제품·계열 선택, 통합 검증 전 |
-| DB | PostgreSQL 16 계획, 로컬 전용 | Rocky 9 ARM64 저장소·의존성·설치 검증 전 |
+| DB | PostgreSQL 16 계획, 로컬 전용 | Rocky 9 x86_64 저장소·의존성·설치 검증 전 |
 | 기존 서버 | 사용자가 서버 보유 확인. 새 EC2 생성 제외 | OS·아키텍처 확인 완료. 실제 FQDN·AWS 위치·CPU/RAM 확인 대기 |
 | 인증서 | NLB ACM + backend 내부 서비스 인증서 + Agent 내장 CA, 각각 SAN·신뢰 검증 | 첫 연결 전 필요 |
 | 최초 Agent | Ubuntu 24.04 1대, development/dev, role::base | 실제 노드 미정 |
 
-이하 Ubuntu Quickstart·패키지 자료는 기존 예제 작성 근거다. Rocky 9 ARM64 지원 근거로 사용하지 않는다.
+이하 Ubuntu Quickstart·패키지 자료는 기존 예제 작성 근거다. Rocky 9 x86_64 지원 근거로 사용하지 않는다.
 Foreman 공식 Quickstart는 Ubuntu 24.04와 OpenVox 8 저장소 경로를 제공한다.
 OpenVox는 Puppet 호환 프로젝트이며 실제 제품/패키지명은 구분한다. OpenVox 설치 문서는
 9 계열도 안내하고 8은 EOL 전 critical/security 수정 대상으로 설명한다. 여기서는 Foreman의
@@ -57,7 +57,7 @@ Hiera나 foreman-installer가 자동으로 읽는 파일이 아니다. null은 �
 대체해 실제 설치하지 않는다. 비밀번호·관리 토큰·개인키는 기록하지 않는다.
 
 [server-preflight.sh](../../scripts/server-preflight.sh)는 대상 개발 VM에서 실행하는 읽기 전용 점검이다.
-Rocky 9 aarch64 또는 기존 Ubuntu 24.04 x86_64를 점검한다. 실제 다섯 이름을 인자로 전달한다. 아래 이름은 형식 설명용이며 스크립트는 예시 도메인을 거부한다.
+Rocky 9 x86_64 또는 기존 Ubuntu 24.04 x86_64를 점검한다. 실제 다섯 이름을 인자로 전달한다. 아래 이름은 형식 설명용이며 스크립트는 예시 도메인을 거부한다.
 
 ```sh
 bash scripts/server-preflight.sh --help
@@ -82,7 +82,7 @@ bash scripts/server-preflight.sh \
 
 1. 기존 서버의 실제 입력·제품을 확정하고 사전 점검을 수행한다. 기존 업무·설치 이력이
    있으면 덮어쓰지 않고 전용 관리 서버로 사용할 수 있는지 먼저 확인한다.
-2. 승인한 저장소 키/공급 경로를 구성하고 Rocky 9 ARM64에서 dnf repoquery 등으로 Foreman·installer·Proxy·
+2. 승인한 저장소 키/공급 경로를 구성하고 Rocky 9 x86_64에서 dnf repoquery 등으로 Foreman·installer·Proxy·
    엔진·PostgreSQL의 정확한 후보 버전/의존성을 기록한다. 기존 Puppet/OpenVox 패키지를
    임의로 교체하지 않는다. 운영은 같은 검증 버전을 재현한다.
 3. 설치할 installer의 옵션에서 로컬 DB·Foreman Puppet 플러그인·Puppet Server 및
@@ -102,14 +102,14 @@ VM에서 새 7443 프로세스를 띄우지 않는다. 서비스 TG의 client IP
 
 웹 TLS offload 적용 전 [HTTP 80 프록시 설정 검증](NLB_CONFIGURATION.md#foreman-http-backend-적용-전-필수-확인)을 완료한다. 현재 installer 템플릿은 이 헤더 설정을 자동 적용하지 않는다.
 
-## Rocky 9 ARM64 전환 입력
+## Rocky 9 x86_64 전환 입력
 
-관리 서버 목표는 Rocky 9 ARM64이며 실제 서버의 OS 전환을 수행한 상태는 아니다.
+관리 서버 목표는 Rocky 9 x86_64이며 실제 서버의 OS 전환을 수행한 상태는 아니다.
 [server-rocky9.json](../../bootstrap/examples/server-rocky9.json)을 복사해 실제 값을 입력한다.
 기존 server.json은 Ubuntu 예제로 보존한다. Rocky에서는 RPM 목록 foreman-rpm.json을 사용하며,
 Foreman Puppet 플러그인은 rubygem-foreman_puppet, DB는 AppStream의 postgresql-server 16 계열을 기준으로 한다.
-패키지 이름·ARM64 제공·전체 revision은 실제 승인 저장소에서 확인한다. PGDG의 postgresql16-server와 혼용하지 않는다.
+패키지 이름·x86_64 제공·전체 revision은 실제 승인 저장소에서 확인한다. PGDG의 postgresql16-server와 혼용하지 않는다.
 PostgreSQL 16 module stream이 필요하면 사전에 해당 저장소의 제공 여부와 기존 DB 충돌을 검토하고 선택한다.
 스크립트는 module reset/enable이나 기존 DB 마이그레이션을 자동 수행하지 않는다.
 
-폐쇄망 입력·실행 순서는 [Rocky RPM 실행 방법](../../bootstrap/REFERENCE.md#rocky-9-arm64와-반입-rpm-저장소)을 따른다.
+폐쇄망 입력·실행 순서는 [Rocky RPM 실행 방법](../../bootstrap/REFERENCE.md#rocky-9-x86_64와-반입-rpm-저장소)을 따른다.

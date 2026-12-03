@@ -50,7 +50,7 @@ end
 
 # Rocky management stages use RPM names and approved existing repositories/local keys.
 rocky = fixture
-rocky['os'] = { 'id' => 'rocky', 'version' => '9', 'architecture' => 'aarch64' }
+rocky['os'] = { 'id' => 'rocky', 'version' => '9', 'architecture' => 'x86_64' }
 rocky['package_versions'].delete('ruby-foreman-puppet')
 rocky['package_versions'].delete('postgresql-16')
 rocky['package_versions'].merge!('rubygem-foreman_puppet' => '10.0.0-1.el9', 'postgresql-server' => '16.4-1.el9')
@@ -86,6 +86,9 @@ repo = shell_plan('foreman-repo', managed)
 check(repo['unresolved'].empty?, 'Managed Foreman RPM repo rejected')
 content = repo['operations'].find { |op| op['type'] == 'file' }['content']
 check(content.include?('[foreman-bootstrap]') && content.include?('[foreman-plugins-bootstrap]') && !content.include?('openvox'), 'Foreman repo incorrectly selected OpenVox template')
+arm_server = Marshal.load(Marshal.dump(rocky)); arm_server['os']['architecture'] = 'aarch64'
+check(!shell_plan('foreman-install', arm_server)['unresolved'].empty?, 'ARM management server accepted')
+check(!Bootstrap::Plan.new(arm_server, 'openvox-config').build.errors.empty?, 'ARM management config accepted')
 legacy_rocky = Marshal.load(Marshal.dump(rocky)); legacy_rocky['os']['version'] = '8'
 check(!shell_plan('foreman-install', legacy_rocky)['unresolved'].empty?, 'Rocky 8 management server accepted')
 

@@ -11,7 +11,7 @@ aws:
 host:
   os: rocky
   version: "9"
-  architecture: aarch64
+  architecture: x86_64
   platform_validation: pending_rpm_support_and_installer_port
   fqdn: null
   private_ip: null

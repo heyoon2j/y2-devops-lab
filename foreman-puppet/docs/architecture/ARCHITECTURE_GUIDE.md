@@ -1,6 +1,6 @@
 # Foreman / OpenVox 구성과 아키텍처
 
-> **관리 서버 현황:** 관리 서버 전환 목표는 Rocky Linux 9 ARM64(`aarch64`)다. Foreman·플러그인·Smart Proxy·OpenVox Server·PostgreSQL의 이 조합 지원 및 패키지 제공은 아직 검증하지 않았다. bootstrap·설정·사전 점검은 Rocky 9 ARM64 입력을 처리한다. 기존 server.json은 Ubuntu 예제로 보존하며 Rocky는 server-rocky9.json을 사용한다. 실제 RPM 제공·설치는 미검증이다. Agent 지원 표와 관리 서버 설치 지원은 별개다.
+> **관리 서버 현황:** 관리 서버 전환 목표는 Rocky Linux 9 x86_64다. Foreman·플러그인·Smart Proxy·OpenVox Server·PostgreSQL의 이 조합 지원 및 패키지 제공은 아직 검증하지 않았다. bootstrap·설정·사전 점검은 Rocky 9 x86_64 입력을 처리한다. 기존 server.json은 Ubuntu 예제로 보존하며 Rocky는 server-rocky9.json을 사용한다. 실제 RPM 제공·설치는 미검증이다. Agent 지원 표와 관리 서버 설치 지원은 별개다.
 
 이 그림은 설계이며 현재 서버를 설치한 상태가 아니다.
 아래 2노드 그림은 3단계 개발·운영 목표다. 두 환경 모두 1단계부터 각자의 LB + Server1 + 로컬 DB를 사용한다.
@@ -14,7 +14,7 @@
 Smart Proxy를 별도로 설치하지 않는다. 개발·운영 각각 처음부터 NLB를 사용하고 2단계에 RDS 이전, 3단계에 Server2를 추가한다.
 
 ```text
-개발 기존 관리 서버 — Rocky Linux 9 ARM64 / AWS EC2 1대 (설치 조합 검증 전)
+개발 기존 관리 서버 — Rocky Linux 9 x86_64 / AWS EC2 1대 (설치 조합 검증 전)
 ├── Foreman 5.0.1                 # 웹·API·호스트 분류·결과 조회
 │   └── Foreman Puppet 플러그인    # Puppet Class·Environment·Report 관리 기능
 ├── Smart Proxy (foreman-proxy)    # Foreman의 Puppet 관리 API 중계, 별도 서비스
@@ -62,7 +62,7 @@ Agent와 Compiler의 일상적인 통신 전체를 Smart Proxy가 중계하지 �
 | OpenVox Server | openvox-server 9.2.0 | 같은 VM에 Agent 9.4.0 패키지도 설치 |
 | OpenVox Agent | openvox-agent 9.4.0 | Ubuntu 22/24/26, Rocky 8/9, Amazon Linux 2023 대상 |
 | AL2 OpenVox Agent | openvox-agent 8.33.0 | Amazon Linux 2만 8 계열 예외 |
-| DB | PostgreSQL 16 | Rocky 9 ARM64용 저장소·의존성 확인 후 16.x 전체 패키지 버전 기록 |
+| DB | PostgreSQL 16 | Rocky 9 x86_64용 저장소·의존성 확인 후 16.x 전체 패키지 버전 기록 |
 | JVM | Java 21 | 지원되는 배포 패키지의 보안 패치 버전 기록 |
 | 웹/기타 Ruby 런타임 | 패키지 의존성·Installer가 요구하는 호환 구성 | 간접 의존성도 설치 목록과 보안 수정 여부 확인 |
 

@@ -12,7 +12,7 @@ foreman-puppet/
 │   ├── README.md                   # 입력 작성과 실행 순서
 │   ├── REFERENCE.md                # 필요할 때 보는 설치 상세 조건
 │   ├── examples/
-│   │   ├── server-rocky9.json      # Rocky 9 ARM64 관리 서버 입력 예제 → 복사해서 수정
+│   │   ├── server-rocky9.json      # Rocky 9 x86_64 관리 서버 입력 예제 → 복사해서 수정
 │   │   ├── server.json             # 이전 Ubuntu 관리 서버 예제
 │   │   ├── agent.json              # 대상 Agent 입력 예제
 │   │   └── register.sh             # user-data 등록 함수 호출 예제

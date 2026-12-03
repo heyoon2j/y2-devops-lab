@@ -34,7 +34,7 @@ error() { errors+=("$1"); }
 add() { operations=$(jq -c --argjson item "$1" '. + [$item]' <<<"$operations"); }
 case "$os_id/$os_version" in ubuntu/22.04|ubuntu/24.04|ubuntu/26.04|rocky/8|rocky/9|amzn/2|amzn/2023) ;; *) error 'Unsupported OS/version';; esac
 [[ $arch == x86_64 || $arch == aarch64 ]] || error 'Architecture must be x86_64 or aarch64'
-if [[ $action != agent-* && $os_id/$os_version/$arch != ubuntu/24.04/x86_64 && $os_id/$os_version/$arch != rocky/9/aarch64 ]]; then error 'Management server requires Rocky 9 aarch64 or legacy Ubuntu 24.04 x86_64'; fi
+if [[ $action != agent-* && $os_id/$os_version/$arch != ubuntu/24.04/x86_64 && $os_id/$os_version/$arch != rocky/9/x86_64 ]]; then error 'Management server requires Rocky 9 x86_64 or legacy Ubuntu 24.04 x86_64'; fi
 repo_mode=$(get .repositories.mode); repo_mode=${repo_mode:-managed}
 [[ $repo_mode == managed || $repo_mode == existing ]] || error 'repositories.mode must be managed or existing'
 repo_args=()

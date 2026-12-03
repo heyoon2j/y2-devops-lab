@@ -1,6 +1,6 @@
 # 개발·운영 공통 단계별 구축 계획
 
-> **관리 서버 현황:** 관리 서버 전환 목표는 Rocky Linux 9 ARM64(`aarch64`)다. Foreman·플러그인·Smart Proxy·OpenVox Server·PostgreSQL의 이 조합 지원 및 패키지 제공은 아직 검증하지 않았다. bootstrap·설정·사전 점검은 Rocky 9 ARM64 입력을 처리한다. 기존 server.json은 Ubuntu 예제로 보존하며 Rocky는 server-rocky9.json을 사용한다. 실제 RPM 제공·설치는 미검증이다. Agent 지원 표와 관리 서버 설치 지원은 별개다.
+> **관리 서버 현황:** 관리 서버 전환 목표는 Rocky Linux 9 x86_64다. Foreman·플러그인·Smart Proxy·OpenVox Server·PostgreSQL의 이 조합 지원 및 패키지 제공은 아직 검증하지 않았다. bootstrap·설정·사전 점검은 Rocky 9 x86_64 입력을 처리한다. 기존 server.json은 Ubuntu 예제로 보존하며 Rocky는 server-rocky9.json을 사용한다. 실제 RPM 제공·설치는 미검증이다. Agent 지원 표와 관리 서버 설치 지원은 별개다.
 
 상태: 2026-11-24 ACM/NLB 인증서 경로까지 반영한 계획. 개발·운영을 각각 분리하고 두 환경 모두 같은 순서로 진행한다.
 실제 LB/EC2/RDS 생성·설치·DB 이전·장애 전환은 아직 수행하지 않았다.
@@ -41,7 +41,7 @@ NLB를 처음부터 두되 Target Group에는 Server1 한 대만 등록한다. L
 - 7443의 TCP Target Group은 client IP preservation을 끄고 관리 서버만 접근하도록 제한한다.
 - CA 전용 DNS는 Server1 사설 주소를 가리키며 일반 Compiler 풀과 분리한다.
 - NLB 동일 대상 hairpin·cross-zone·SG·TLS SAN·내부 API 연동을 [LB 설계](../architecture/LB_AND_SCALING.md)대로 검증한다.
-- VM에 OS 패키지로 직접 설치한다. 실제 관리 서버 전환 목표는 Rocky Linux 9 ARM64이며, 현재 Ubuntu 설치 예제와 다르므로 지원 조합·패키지 검증부터 수행한다.
+- VM에 OS 패키지로 직접 설치한다. 실제 관리 서버 전환 목표는 Rocky Linux 9 x86_64이며, 현재 Ubuntu 설치 예제와 다르므로 지원 조합·패키지 검증부터 수행한다.
 - 8 vCPU·32 GiB RAM·100 GiB SSD는 시작 후보이고 확정 성능이 아니다. JVM·DB·디스크·Report 부하를 측정한다.
 - 로컬 DB는 같은 EC2의 Foreman만 사용한다. 외부 Agent에 DB 포트를 열지 않는다.
 - 로컬 DB·CA·비밀값의 복구 가능한 백업을 EC2 밖에 보관한다.
@@ -74,7 +74,7 @@ NLB를 처음부터 두되 Target Group에는 Server1 한 대만 등록한다. L
 ## DB 엔진 권장안
 
 **로컬은 PostgreSQL 16, 이전 대상은 Amazon RDS for PostgreSQL 16**을 권장한다.
-PostgreSQL 16은 기존 Ubuntu 설치 예제의 선택이다. 실제 Rocky 9 ARM64에서는 저장소·패키지명·의존성을 검증한 뒤 설치 입력을 변경한다.
+PostgreSQL 16은 기존 Ubuntu 설치 예제의 선택이다. 실제 Rocky 9 x86_64에서는 저장소·패키지명·의존성을 검증한 뒤 설치 입력을 변경한다.
 MySQL/MariaDB 또는 Aurora 전환을 이번 범위에 추가하지 않는다.
 
 설치 시 보안 수정이 반영된 16.x 패키지 revision을 확인하고 이전 시 선택 리전에 제공되는 RDS 16.x를

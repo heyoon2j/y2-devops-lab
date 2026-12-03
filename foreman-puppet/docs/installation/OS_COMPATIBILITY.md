@@ -1,10 +1,10 @@
 # 관리 대상 OS와 엔진 선택
 
-> **관리 서버 현황:** 관리 서버 전환 목표는 Rocky Linux 9 ARM64(`aarch64`)다. Foreman·플러그인·Smart Proxy·OpenVox Server·PostgreSQL의 이 조합 지원 및 패키지 제공은 아직 검증하지 않았다. bootstrap·설정·사전 점검은 Rocky 9 ARM64 입력을 처리한다. 기존 server.json은 Ubuntu 예제로 보존하며 Rocky는 server-rocky9.json을 사용한다. 실제 RPM 제공·설치는 미검증이다. Agent 지원 표와 관리 서버 설치 지원은 별개다.
+> **관리 서버 현황:** 관리 서버 전환 목표는 Rocky Linux 9 x86_64다. Foreman·플러그인·Smart Proxy·OpenVox Server·PostgreSQL의 이 조합 지원 및 패키지 제공은 아직 검증하지 않았다. bootstrap·설정·사전 점검은 Rocky 9 x86_64 입력을 처리한다. 기존 server.json은 Ubuntu 예제로 보존하며 Rocky는 server-rocky9.json을 사용한다. 실제 RPM 제공·설치는 미검증이다. Agent 지원 표와 관리 서버 설치 지원은 별개다.
 
 ## 관리 서버와 Agent의 OS는 별개
 
-실제 Foreman 관리 서버는 Rocky Linux 9 ARM64다. 기존 Ubuntu 입력은 보존하며 Rocky 9 ARM64 전용 입력과 코드 분기를 사용한다.
+관리 서버 목표는 Rocky Linux 9 x86_64다. 실제 서버 교체/OS 설치는 별도 작업이다. 기존 Ubuntu 입력은 보존하며 Rocky 9 x86_64 전용 입력과 코드 분기를 사용한다.
 관리 대상 Agent는 아래 OS를 요구 범위로 한다. 모든 대상 OS에 Foreman을 설치하지 않는다.
 오픈소스 조건에 따라 OpenVox를 선택했다. 현재 설치 기준은 Server 9.2.0, Agent 9.4.0이며 AL2는 Agent 8.33.0 예외다.
 기존 특정 Puppet 제품/라이선스 요구는 없다는 응답을 반영한다.
@@ -70,3 +70,10 @@ Profile도 OS별 백엔드 차이를 검증한 후 활성화하며, 패키지 �
 동작을 보장하지 않는다.
 
 최신 선택과 설치 진입점은 [bootstrap](../../bootstrap/README.md)을 따른다. 위 8 계열 플랫폼 표는 AL2 예외의 배경이며 전체를 8로 설치하라는 뜻은 아니다.
+
+## 관리 서버 CPU 결정
+
+2026-12-03 합의로 관리 서버는 Rocky 9 x86_64를 사용한다. 이전 ARM64 관리 서버 계획을 대체한다.
+Foreman 공식 패키지 설치 경로에 맞춘 결정이며 대상 Agent의 x86_64/aarch64 지원 범위는 유지한다.
+맥북 번들 환경도 linux/amd64로 실행한다. Apple Silicon에서는 x86_64 에뮬레이션 동작을 확인한다.
+공식 기준: [Foreman 5.0 지원 플랫폼](https://theforeman.org/manuals/5.0/).
