@@ -1,0 +1,14 @@
+# Approved upstream/mirror URLs must be supplied in repositories.foreman.
+[foreman-bootstrap]
+name=Foreman approved EL9 repository
+baseurl={{baseurl}}
+enabled=1
+gpgcheck=1
+gpgkey=file://{{key_path}}.asc
+
+[foreman-plugins-bootstrap]
+name=Foreman approved EL9 plugins
+baseurl={{plugins_baseurl}}
+enabled=1
+gpgcheck=1
+gpgkey=file://{{key_path}}.asc
