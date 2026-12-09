@@ -10,6 +10,8 @@
 
 ## 지금 필요한 문서
 
+- 대상 Agent 준비: [OS·CPU별 14개 조합 표](installation/OS_COMPATIBILITY.md#대상-agent-다운로드-목록)
+
 - 패키지 반입: [폐쇄망 절차](installation/OFFLINE_INSTALLATION.md) · [맥북 작업 AI 요청서](installation/MACOS_RPM_BUNDLE_AI_REQUEST.md)
 - 네트워크: [NLB·Target Group·SG](installation/NLB_CONFIGURATION.md)
 - 설정 정책: [Role](policy/ROLES.md) · [적용 제외](policy/MANAGEMENT_CONTROLS.md)

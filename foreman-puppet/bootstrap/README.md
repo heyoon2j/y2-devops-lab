@@ -28,7 +28,8 @@ Foreman·installer·Proxy·플러그인·OpenVox는 외부 다운로드와 의�
 Ubuntu의 `ruby-foreman-puppet`·`postgresql-16`, PGDG의 `postgresql16-server`와 혼용하지 않는다.
 실제 EL9 x86_64/noarch 제공과 정확한 VERSION-RELEASE는 아직 검증 전이며 조회 결과로 입력의 핀을 채운다.
 
-Rocky 대상 노드에는 `openvox-agent`만 요청한다. 관리 서버용 Foreman·Proxy·DB는 설치하지 않는다.
+대상 노드에는 `openvox-agent`만 요청한다. 관리 서버용 Foreman·Proxy·DB는 설치하지 않는다.
+Ubuntu 20/22/24·Rocky 8/9·Amazon 2/2023의 x86_64/ARM64 **14개 조합과 버전 후보**는 [Agent 다운로드 표](../docs/installation/OS_COMPATIBILITY.md#대상-agent-다운로드-목록)를 따른다.
 
 설치 실행기의 사전 도구는 `bash`, `jq`, `gnupg2`, `openssl`, `coreutils`, `util-linux`, `rpm`, `dnf`다.
 온라인 키 다운로드를 사용할 때는 `curl`도 필요하다. 반입·사내 저장소로 먼저 준비하고, config에 쓰는 Ruby는 OpenVox 내장 런타임을 사용한다.

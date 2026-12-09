@@ -9,19 +9,72 @@
 오픈소스 조건에 따라 OpenVox를 선택했다. 현재 설치 기준은 Server 9.2.0, Agent 9.4.0이며 AL2는 Agent 8.33.0 예외다.
 기존 특정 Puppet 제품/라이선스 요구는 없다는 응답을 반영한다.
 
-| 관리 대상 OS | 프로젝트 아키텍처 | OpenVox 8 공식 플랫폼 표 | 현재 코드 / 실제 적용 |
-| --- | --- | --- | --- |
-| Ubuntu 22.04 | amd64, arm64 | Agent 패키지 대상 | Catalog fixture 검증 / 실기 미검증 |
-| Ubuntu 24.04 | amd64, arm64 | Agent 패키지 대상 | Catalog fixture 검증 / 실기 미검증 |
-| Ubuntu 26.04 | amd64, arm64 | Agent 패키지 대상 | Catalog fixture 검증 / 실기 미검증 |
-| Rocky 8 | x86_64, aarch64 | Enterprise Linux 8의 rebuild 대상 | Catalog fixture 검증 / 실기 미검증 |
-| Rocky 9 | x86_64, aarch64 | Enterprise Linux 9의 rebuild 대상 | Catalog fixture 검증 / 실기 미검증 |
-| Amazon Linux 2 | x86_64, aarch64 | Agent 패키지 대상 | Catalog fixture 검증 / 실기 미검증 |
-| Amazon Linux 2023 | x86_64, aarch64 | Agent 패키지 대상 | Catalog fixture 검증 / 실기 미검증 |
+## 대상 Agent 다운로드 목록
 
-기존 Ubuntu 20.04 코드/fixture는 호환 유지를 위해 남긴다. 이번 최신 필수 목록에는 없으며,
-과거 저장소 파일이 존재하는 것과 현재 공식 지원/보안 수명은 별도다.
-모든 행의 실제 패키지 patch·서명·의존성·실행 및 Foreman 연동은 선택한 버전으로 검증해야 한다.
+2026-12-09 요청 기준은 **Ubuntu 20.04·22.04·24.04 / Rocky 8·9 / Amazon Linux 2·2023**, 각각 x86_64·ARM64다.
+모든 조합을 사용하면 최대 **14개 번들**을 준비한다. 실제 사용하는 조합만 준비하면 된다.
+관리 서버에는 Foreman·OpenVox Server가 필요하지만 대상 노드에는 **openvox-agent와 그 의존성만** 설치한다.
+
+아래 버전은 프로젝트의 선택 후보이며 실제 파일·전체 revision·서명·의존성·실행 검증이 완료된 목록은 아니다.
+Ubuntu 20.04는 현재 선택한 Agent 9.4.0의 패키지 제공/지원부터 확인해야 하므로 버전을 확정하지 않는다.
+
+| OS | 패키지 CPU | 본체 패키지·형식 | 선택 버전 | 번들 폴더 |
+| --- | --- | --- | --- | --- |
+| Ubuntu 20.04 (focal) | amd64 | openvox-agent / DEB | **미정 — 지원·제공 확인 필요** | ubuntu-20.04-amd64 |
+| Ubuntu 20.04 (focal) | arm64 | openvox-agent / DEB | **미정 — 지원·제공 확인 필요** | ubuntu-20.04-arm64 |
+| Ubuntu 22.04 (jammy) | amd64 | openvox-agent / DEB | 9.4.0 후보 | ubuntu-22.04-amd64 |
+| Ubuntu 22.04 (jammy) | arm64 | openvox-agent / DEB | 9.4.0 후보 | ubuntu-22.04-arm64 |
+| Ubuntu 24.04 (noble) | amd64 | openvox-agent / DEB | 9.4.0 후보 | ubuntu-24.04-amd64 |
+| Ubuntu 24.04 (noble) | arm64 | openvox-agent / DEB | 9.4.0 후보 | ubuntu-24.04-arm64 |
+| Rocky 8 | x86_64 | openvox-agent / RPM | 9.4.0 후보 | rocky-8-x86_64 |
+| Rocky 8 | aarch64 | openvox-agent / RPM | 9.4.0 후보 | rocky-8-aarch64 |
+| Rocky 9 | x86_64 | openvox-agent / RPM | 9.4.0 후보 | rocky-9-x86_64 |
+| Rocky 9 | aarch64 | openvox-agent / RPM | 9.4.0 후보 | rocky-9-aarch64 |
+| Amazon Linux 2 | x86_64 | openvox-agent / RPM | 8.33.0 후보 | amzn-2-x86_64 |
+| Amazon Linux 2 | aarch64 | openvox-agent / RPM | 8.33.0 후보 | amzn-2-aarch64 |
+| Amazon Linux 2023 | x86_64 | openvox-agent / RPM | 9.4.0 후보 | amzn-2023-x86_64 |
+| Amazon Linux 2023 | aarch64 | openvox-agent / RPM | 9.4.0 후보 | amzn-2023-aarch64 |
+
+DEB의 amd64는 RPM의 x86_64, DEB의 arm64는 RPM의 aarch64에 대응한다. 32비트 x86/ARM을 의미하지 않는다.
+
+### 받을 파일과 저장 방식
+
+- 저장소 설정용 release RPM/DEB는 본체가 아니다. 본체 이름은 `openvox-agent`다.
+- RPM은 `openvox-agent-<VERSION-RELEASE>.<CPU>.rpm`, DEB는 `openvox-agent_<전체버전>_<CPU>.deb` 형식으로 확인한다.
+  여기의 꺾쇠 부분은 설명용이며 실제 다운로드 파일명으로 바꿔야 한다. 정확한 파일명은 공식 저장소 메타데이터로 확인한다.
+- 각 조합의 **본체·누락 의존성·GPG 공개키·저장소 메타데이터·버전/출처 manifest·해시**를 묶는다.
+  DEB는 APT 저장소 메타데이터 서명/패키지 해시 검증을, RPM은 RPM 서명 검증을 사용한다.
+- 같은 CPU라도 Rocky 8/9·Amazon 2/2023 사이에 같은 패키지를 사용할 수 있다고 가정하지 않는다.
+  실제 파일이 공통이면 원본은 중복 저장하지 않아도 되지만 조합별 검증 기록과 manifest는 유지한다.
+- 맥북에서는 대상과 같은 OS/버전의 linux/amd64 또는 linux/arm64 다운로드 환경을 사용한다.
+  Rocky 컨테이너 하나에서 Ubuntu·Amazon 전체 의존성을 해석하지 않는다.
+- `dnf download --resolve --alldeps`는 RPM 계열 절차다. Ubuntu에는 APT 기반 전체 의존성 수집과 로컬 저장소 구성이 필요하다.
+  `apt download openvox-agent`만으로 전체 의존성이 준비됐다고 판단하지 않는다.
+
+```text
+agent-bundles/
+├── ubuntu-20.04-amd64/       # 지원 확인 전에는 미완료 상태로 기록
+├── ubuntu-20.04-arm64/       # 지원 확인 전에는 미완료 상태로 기록
+├── ubuntu-22.04-amd64/
+├── ubuntu-22.04-arm64/
+├── ubuntu-24.04-amd64/
+├── ubuntu-24.04-arm64/
+├── rocky-8-x86_64/
+├── rocky-8-aarch64/
+├── rocky-9-x86_64/
+├── rocky-9-aarch64/
+├── amzn-2-x86_64/
+├── amzn-2-aarch64/
+├── amzn-2023-x86_64/
+└── amzn-2023-aarch64/
+```
+
+### 현재 코드와 다운로드 목록의 차이
+
+Ubuntu 20.04는 기존 Catalog fixture가 있으나 bootstrap의 Agent 설치 입력에는 아직 허용되지 않는다.
+패키지 지원 확인·버전 선택·설치 입력/검증 변경을 완료하기 전에는 다른 OS로 속여 설치하지 않는다.
+Ubuntu 26.04는 기존 코드/계획 검증을 보존하지만 이번 14개 다운로드 요구에는 포함하지 않는다.
+Agent 8/9와 Server 9의 혼합, 실제 Facts·등록·Catalog·Report와 반복 실행은 각 조합에서 실기 검증한다.
 
 ## 선택 기준
 

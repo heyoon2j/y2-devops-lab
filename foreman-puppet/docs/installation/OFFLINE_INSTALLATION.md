@@ -8,6 +8,8 @@
 현재 저장소에는 완성된 오프라인 설치 번들이 없다. Foreman/OpenVox의 Rocky 9 x86_64 지원과 RPM 제공부터 확인해야 한다.
 bootstrap은 Rocky 9 x86_64와 existing 저장소 모드를 지원한다. 로컬 키와 승인된 repo ID를 지정하고 plan을 검토한 뒤 실행한다.
 
+대상 노드용 본체·CPU·버전·폴더 목록은 [Agent 14개 조합](OS_COMPATIBILITY.md#대상-agent-다운로드-목록)을 따른다. 관리 서버용 RPM 번들과 분리한다.
+
 ## 1. 내부 서버 현황 수집
 
 [플랫폼 수집 스크립트](../../scripts/collect-offline-platform.sh)를 내부 서버로 복사하고 일반 사용자로 실행한다.

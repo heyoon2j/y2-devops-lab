@@ -7,7 +7,7 @@
 현재 단계는 설치 입력과 사전 점검 준비다. EC2 생성·원격 접속·패키지 설치·CA 초기화는
 아직 하지 않았다. [3단계 구축 계획](PHASED_ROLLOUT.md)의 첫 단계만 다룬다.
 
-관리 대상은 Ubuntu 22/24/26, Rocky 8/9, Amazon Linux 2/2023까지 요구한다.
+현재 Agent 다운로드 요구는 Ubuntu 20/22/24, Rocky 8/9, Amazon Linux 2/2023의 x86_64/ARM64다. Ubuntu 26은 기존 코드 예제로 보존한다.
 관리 서버 OS와 구분하며 [OS·엔진 호환성](OS_COMPATIBILITY.md)을 따른다.
 엔진은 OpenVox로 선택했으며 AL2만 Agent 8 계열 예외를 둔다.
 
