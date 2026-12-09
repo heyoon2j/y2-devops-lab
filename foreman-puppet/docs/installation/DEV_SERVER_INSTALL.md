@@ -13,6 +13,7 @@
 
 서버/Agent별 실행 파일과 JSON 입력은 [bootstrap](../../bootstrap/README.md)에 구현했다.
 설치 버전 기준은 다음과 같다: **Foreman 5.0.1 + Server 9.2.0 + Agent 9.4.0, AL2 Agent 8.33.0**.
+installer·Smart Proxy는 5.0.1-1.el9 기준이며 플러그인·DB patch·기타 의존성의 확정 상태는 [서버 버전 표](../../bootstrap/README.md#설치할-패키지)를 따른다.
 실제 설치·통합 검증은 아직 수행하지 않았다.
 
 관리 서버/대상별 설치 목록·버전과 보안 수정 중심 업데이트 정책은

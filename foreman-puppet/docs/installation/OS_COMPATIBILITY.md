@@ -9,6 +9,8 @@
 오픈소스 조건에 따라 OpenVox를 선택했다. 현재 설치 기준은 Server 9.2.0, Agent 9.4.0이며 AL2는 Agent 8.33.0 예외다.
 기존 특정 Puppet 제품/라이선스 요구는 없다는 응답을 반영한다.
 
+관리 서버의 Foreman·installer·Smart Proxy·플러그인·OpenVox Server·Agent·DB 버전은 [서버 설치 패키지·버전 표](../../bootstrap/README.md#설치할-패키지)를 기준으로 한다.
+
 ## 대상 Agent 다운로드 목록
 
 2026-12-09 요청 기준은 **Ubuntu 20.04·22.04·24.04 / Rocky 8·9 / Amazon Linux 2·2023**, 각각 x86_64·ARM64다.

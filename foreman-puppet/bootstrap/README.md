@@ -12,29 +12,34 @@ Foreman·installer·Proxy·플러그인·OpenVox는 외부 다운로드와 의�
 
 ### 설치할 패키지
 
-아래는 **Rocky 9 관리 서버 설치 스크립트가 요청하는 RPM 패키지명**이다.
+아래는 **Rocky 9 x86_64 관리 서버의 패키지·버전 기준**이다. 현재 계획을 기록한 표이며 최신 버전이나 실기 검증 완료를 뜻하지 않는다.
 
 | RPM 패키지명 | 역할 | 버전 기준 | 준비 방법 |
 | --- | --- | --- | --- |
 | `foreman` | 웹·API·노드 관리 | 5.0.1 | 외부 다운로드·반입 |
-| `foreman-installer` | 설치·설정 도구 | Foreman과 호환되는 전체 RPM 버전 확인 | 외부 다운로드·반입 |
-| `foreman-proxy` | Smart Proxy | Foreman과 호환되는 전체 RPM 버전 확인 | 외부 다운로드·반입 |
-| `rubygem-foreman_puppet` | Foreman Puppet 플러그인 | Foreman과 호환되는 전체 RPM 버전 확인 | 외부 다운로드·반입 |
+| `foreman-installer` | 설치·설정 도구 | **5.0.1-1.el9** | 외부 다운로드·반입 |
+| `foreman-proxy` | Smart Proxy | **5.0.1-1.el9** | 외부 다운로드·반입 |
+| `rubygem-foreman_puppet` | Foreman Puppet 플러그인 | **미확정**. 10.1.3은 검토 후보 | 외부 다운로드·반입 |
 | `openvox-server` | Catalog 생성·Agent 통신·내장 CA | 9.2.0 | 외부 다운로드·반입 |
 | `openvox-agent` | 관리 서버 런타임·Agent | 9.4.0 | 외부 다운로드·반입 |
 | `postgresql-server` | 로컬 DB | 16.x AppStream | 내부 저장소 조회 가능, 16.x 여부 확인 필요 |
 
 이름의 `_`와 `-`를 그대로 사용한다. `foreman_puppet`은 플러그인 이름이며 위 표는 RPM 이름이다.
 Ubuntu의 `ruby-foreman-puppet`·`postgresql-16`, PGDG의 `postgresql16-server`와 혼용하지 않는다.
-실제 EL9 x86_64/noarch 제공과 정확한 VERSION-RELEASE는 아직 검증 전이며 조회 결과로 입력의 핀을 채운다.
+installer·Proxy의 5.0.1-1.el9.noarch RPM은 [공식 목록](https://yum.theforeman.org/latest/el9/x86_64/)에서 확인한 값이다.
+플러그인 10.1.3은 [소스 최소 요구 조건](https://github.com/theforeman/foreman_puppet/blob/v10.1.3/lib/foreman_puppet/register.rb)을 만족하는 후보일 뿐, Foreman 5.0용 RPM·전체 통합은 미확정이다.
+Foreman·OpenVox의 정확한 RPM release와 DB patch는 실제 받은 파일/승인 저장소에서 확인해 입력의 핀을 채운다.
+저장소의 최신 후보로 버전을 자동 변경하지 않는다. 제품 목록과 버전은 확인 후 입력 JSON에 관리자가 지정한다.
 
-대상 노드에는 `openvox-agent`만 요청한다. 관리 서버용 Foreman·Proxy·DB는 설치하지 않는다.
+대상 노드에는 `openvox-agent` 본체와 필요한 의존성만 준비한다. `openvox-server`는 필요 없다. 관리 서버용 Foreman·Proxy·DB는 설치하지 않는다.
 Ubuntu 20/22/24·Rocky 8/9·Amazon 2/2023의 x86_64/ARM64 **14개 조합과 버전 후보**는 [Agent 다운로드 표](../docs/installation/OS_COMPATIBILITY.md#대상-agent-다운로드-목록)를 따른다.
 
 설치 실행기의 사전 도구는 `bash`, `jq`, `gnupg2`, `openssl`, `coreutils`, `util-linux`, `rpm`, `dnf`다.
 온라인 키 다운로드를 사용할 때는 `curl`도 필요하다. 반입·사내 저장소로 먼저 준비하고, config에 쓰는 Ruby는 OpenVox 내장 런타임을 사용한다.
 표는 직접 요청할 제품 패키지 목록이다. Apache·Java·관련 라이브러리 등 전체 의존성 RPM은
 `dnf download --resolve --alldeps`로 함께 해결하며 실제 목록을 번들 manifest에 기록한다.
+Java·Apache·Ruby·사전 도구의 개별 버전은 아직 고정하지 않았으며 선택한 제품 RPM의 요구 조건과 실제 의존성 해석 결과를 기록한다.
+OpenVox Server와 함께 쓰는 Agent는 관리 서버에도 설치한다. Python을 별도로 설치하는 구성은 아니다.
 
 
 ## 2. 입력 작성

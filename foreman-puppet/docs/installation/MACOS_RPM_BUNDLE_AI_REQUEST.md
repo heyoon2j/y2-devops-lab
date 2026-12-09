@@ -24,11 +24,13 @@
 | 패키지 | 용도 | 선택 버전 후보 |
 | --- | --- | --- |
 | foreman | Foreman 웹·API | 5.0.1 |
-| foreman-installer | 설치·설정 | 선택한 Foreman과 호환되는 버전 |
-| foreman-proxy | Smart Proxy | 선택한 Foreman과 호환되는 버전 |
-| rubygem-foreman_puppet | Foreman Puppet 플러그인 | 선택한 Foreman과 호환되는 버전 |
+| foreman-installer | 설치·설정 | 5.0.1-1.el9 |
+| foreman-proxy | Smart Proxy | 5.0.1-1.el9 |
+| rubygem-foreman_puppet | Foreman Puppet 플러그인 | 미확정. 10.1.3 검토 후보이며 Foreman 5.0 RPM 확인 필요 |
 | openvox-server | OpenVox Server·내장 CA | 9.2.0 |
 | openvox-agent | 서버 의존 런타임 | 9.4.0 |
+
+서버 버전 기준과 미확정 항목은 [설치 패키지·버전 표](../../bootstrap/README.md#설치할-패키지)를 함께 확인하세요. installer·Proxy의 전체 RPM 버전은 확인한 후보이며 최종 번들 의존성·서명 검증을 수행하세요.
 
 PostgreSQL은 내부 저장소에서 조회 가능하므로 별도 최상위 다운로드 대상으로 지정하지 않습니다.
 다만 내부 PostgreSQL **16.x** 제공 여부는 아직 확인해야 합니다. 제품 의존성 해석 과정에서 PostgreSQL 관련

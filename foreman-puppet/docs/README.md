@@ -10,6 +10,8 @@
 
 ## 지금 필요한 문서
 
+- 관리 서버 준비: [패키지·버전 표](../bootstrap/README.md#설치할-패키지)
+
 - 대상 Agent 준비: [OS·CPU별 14개 조합 표](installation/OS_COMPATIBILITY.md#대상-agent-다운로드-목록)
 
 - 패키지 반입: [폐쇄망 절차](installation/OFFLINE_INSTALLATION.md) · [맥북 작업 AI 요청서](installation/MACOS_RPM_BUNDLE_AI_REQUEST.md)
