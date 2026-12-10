@@ -1,5 +1,7 @@
 # Puppet 코드 구성
 
+[운영·관리 안내](README.md)에서 이 문서의 작업 위치를 확인한다.
+
 
 현재 신규 Role 기준은 [서버 Role 구성](../policy/ROLES.md)이다. 기존 GPU 흐름은 호환 예제로 유지한다.
 ## 디렉터리
@@ -177,7 +179,7 @@ Hiera 데이터에 등록 토큰이나 비밀번호를 저장하지 않는다.
 처음에는 [1단계 단일 개발 서버](../installation/PHASED_ROLLOUT.md)를 사용하고 이후 RDS·LB·두 번째 EC2로 확장한다.
 
 1. 개발 NLB와 EC2 1대에 로컬 PostgreSQL·Foreman·Compiler·Smart Proxy를 구성한 뒤,
-   사내 인증서 신뢰와 ENC/Facts/Report 연동을 준비한다.
+   NLB ACM·내부 서비스 인증서·Agent 내장 CA의 신뢰와 ENC/Facts/Report 연동을 준비한다.
 2. Foreman 전역 Boolean `puppet_managed=true`를 준비한다. 개발 단계에서는 development 코드를 배포하고 Classes를 가져온다.
    운영 HA 구축 시 production을 배포하고 해당 환경의 Classes도 가져온다.
 3. `aws/gcp/kc` Host Group에 같은 값의 `csp` 파라미터를 설정하고, Class는 배정하지 않는다.
@@ -185,7 +187,7 @@ Hiera 데이터에 등록 토큰이나 비밀번호를 저장하지 않는다.
    Host Group의 Puppet Environment는 비워 두고 등록 시 호스트별로 명시한다.
 4. Profile Class는 Role을 통해 포함한다. Hiera로 관리할 파라미터의 Foreman override는 비워 둔다.
 5. 등록 절차에서 호스트의 Puppet Environment와 Agent 코드 환경을 맞추고,
-   user-data로 환경 Fact 생성, Agent 설치와 인증서 승인 절차를 진행한다.
+   user-data API로 deploy_env 등 중앙 파라미터를 등록하고, Agent 설치와 인증서 승인 절차를 진행한다. 외부 환경 Fact 파일을 만들지 않는다.
 6. 개발 노드에서 첫 적용 및 두 번째 적용의 멱등성을 확인한 뒤 운영에 적용한다.
 
 ## 로컬 검증
@@ -210,8 +212,8 @@ catalog_test는 임시 코드 환경에서 Catalog를 컴파일한다. service_p
 - `role::gpu_svr`에만 GPU Profile이 포함되고 공통 패키지·예시 파일이 중복 없이 생성되는지 확인
 - GPU/MIG Facts가 없는 초기 노드의 컴파일
 - Foreman Class가 배정되지 않은 노드의 무변경 Catalog
-- 환경 Fact 누락·잘못된 값·경로 형태 값, 지원하지 않는 OS·버전·아키텍처의 컴파일 거부
-- Fact와 Puppet 코드 환경의 불일치 및 지원하지 않는 코드 환경 거부
+- 중앙 deploy_env 파라미터 누락·잘못된 값·경로 형태 값, 지원하지 않는 OS·버전·아키텍처의 컴파일 거부
+- deploy_env 파라미터와 Puppet 코드 환경의 불일치 및 지원하지 않는 코드 환경 거부
 - 전체/Profile/서비스 제외, Boolean 타입, Hiera 정책 전달
 - 파일 변경 이벤트·멱등성·preserve/running/stopped·검증 실패·시간 초과·재시도 없음
 

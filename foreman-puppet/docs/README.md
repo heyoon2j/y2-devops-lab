@@ -1,27 +1,29 @@
 # 문서 안내
 
-처음에는 아래 세 문서만 보면 된다.
+**최초 구축과 설치 후 운영을 나눠 읽는다.**
 
-| 순서 | 문서 | 알 수 있는 것 |
+| 하려는 일 | 진입 문서 | 담당 내용 |
 | --- | --- | --- |
-| 1 | [디렉터리 안내](DIRECTORY_GUIDE.md) | 폴더 역할·어느 파일을 수정하는지 |
-| 2 | [설치 시작 안내](../bootstrap/README.md) | 입력 준비·plan·설치 순서 |
-| 3 | [전체 아키텍처](architecture/ARCHITECTURE_GUIDE.md) | Foreman·OpenVox·Agent 연결 구조 |
+| 파일 구조 파악 | [디렉터리 안내](DIRECTORY_GUIDE.md) | 폴더·수정할 파일 |
+| 최초 서버 설치 | **[설치 시작 안내](../bootstrap/README.md)** | 버전·반입 파일·로컬 repo·입력·Java·설치·완료 확인 |
+| 설치 후 계속 관리 | **[운영·관리 안내](operations/README.md)** | 노드 수명 주기·코드 변경·보안 업데이트·백업·복구 |
+| 구조 이해 | [전체 아키텍처](architecture/ARCHITECTURE_GUIDE.md) | 구성 요소·통신·이중화 설계 |
 
-## 지금 필요한 문서
+## 상세 문서의 역할
 
-- 관리 서버 준비: [패키지·버전 표](../bootstrap/README.md#설치할-패키지)
+| 문서 | 필요한 때 |
+| --- | --- |
+| [설치 사전 조건](installation/DEV_SERVER_INSTALL.md) | OS·자원·DNS·기존 서비스 점검 |
+| [폐쇄망 다운로드 상세](installation/OFFLINE_INSTALLATION.md) | 외부 번들·의존성·서명·module metadata 준비 |
+| [맥북 AI 요청서](installation/MACOS_RPM_BUNDLE_AI_REQUEST.md) | 외부 다운로드 작업을 다른 AI에게 전달 |
+| [Agent 14개 조합](installation/OS_COMPATIBILITY.md#대상-agent-다운로드-목록) | 대상 OS/CPU별 패키지·예외 |
+| [설치 기술 상세](../bootstrap/REFERENCE.md) | 실행기 보호 조건·Agent 설정·런타임 교체 |
+| [NLB 설정](installation/NLB_CONFIGURATION.md) | Listener·Target Group·SG·Health 기준 |
+| [장애 대응](operations/FAILURE_RUNBOOK.md) | 장애 시 복원·CA 상태 승계 |
 
-- 대상 Agent 준비: [OS·CPU별 14개 조합 표](installation/OS_COMPATIBILITY.md#대상-agent-다운로드-목록)
-
-- 패키지 반입: [폐쇄망 절차](installation/OFFLINE_INSTALLATION.md) · [맥북 작업 AI 요청서](installation/MACOS_RPM_BUNDLE_AI_REQUEST.md)
-- 네트워크: [NLB·Target Group·SG](installation/NLB_CONFIGURATION.md)
-- 설정 정책: [Role](policy/ROLES.md) · [적용 제외](policy/MANAGEMENT_CONTROLS.md)
-- 운영 중 문제: [장애 대응](operations/FAILURE_RUNBOOK.md)
-- 세부 분류표·예제·TODO: [프로젝트 상세 참고](architecture/PROJECT_REFERENCE.md)
-
-문서는 architecture(설계), installation(구축), policy(정책), operations(운영)에 있다.
-각 문서의 그림은 해당 주제의 설명이며, NLB 실제 설정값은 NLB 설정 문서에서 확인한다.
+**서버 버전·실행 순서는 설치 시작 안내**, **반복 관리 순서는 운영·관리 안내**가 기준이다.
+아키텍처 문서는 역할/설계, 정책 문서는 Role·적용 제외·서비스 정책을 담당한다.
+AI 요청서는 작업 인계용이며 직접 설치 실행서나 설치 성공 기록이 아니다.
 
 <details>
 <summary>전체 문서 목록 — 필요할 때 펼치기</summary>
@@ -46,7 +48,7 @@
 | 문서 | 내용 |
 | --- | --- |
 | [MACOS_RPM_BUNDLE_AI_REQUEST.md](installation/MACOS_RPM_BUNDLE_AI_REQUEST.md) | 맥북 x86_64 컨테이너 번들 생성을 AI에게 맡기는 요청서 |
-| [OFFLINE_INSTALLATION.md](installation/OFFLINE_INSTALLATION.md) | 폐쇄망 수집·다운로드·반입·검증 순서 |
+| [OFFLINE_INSTALLATION.md](installation/OFFLINE_INSTALLATION.md) | 외부 다운로드·의존성·서명 검증 상세 |
 | [DEV_SERVER_INSTALL.md](installation/DEV_SERVER_INSTALL.md) | 1단계 개발 서버 설치 준비 |
 | [NLB_CONFIGURATION.md](installation/NLB_CONFIGURATION.md) | NLB · Target Group 설정 |
 | [OS_COMPATIBILITY.md](installation/OS_COMPATIBILITY.md) | 관리 대상 OS와 엔진 선택 |
@@ -69,6 +71,7 @@
 | 문서 | 내용 |
 | --- | --- |
 | [AGENT_OPERATIONS.md](operations/AGENT_OPERATIONS.md) | Agent 실행 설정과 운영 정책 초안 |
+| [README.md](operations/README.md) | 운영·관리 시작 안내 |
 | [DEPLOYMENT_MODEL.md](operations/DEPLOYMENT_MODEL.md) | 이미지·부트스트랩·지속 관리의 역할 |
 | [FAILURE_RUNBOOK.md](operations/FAILURE_RUNBOOK.md) | 장애 대응 |
 | [PUPPET_CODE.md](operations/PUPPET_CODE.md) | Puppet 코드 구성 |

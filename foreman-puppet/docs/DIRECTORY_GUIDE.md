@@ -52,7 +52,7 @@ foreman-puppet/
 │   ├── architecture/              # 구성 요소·관계·인증서·이중화 설계
 │   ├── installation/              # 패키지 반입·NLB·설치·등록 절차
 │   ├── policy/                    # Role·관리 제외·서비스 정책
-│   └── operations/                # Agent 운영·코드 배포·장애 대응
+│   └── operations/                # README.md에서 운영·변경·백업·업데이트 시작
 ├── server/dev.example.yaml         # 서버·NLB·DB 계획값. 실행기가 자동으로 읽지 않음
 ├── scripts/                        # 플랫폼 정보 수집·설치 전 점검
 ├── tests/                          # Catalog·설치 계획·등록·SSH·서비스 검증
@@ -90,4 +90,4 @@ Foreman의 Role 배정 → 해당 Role이 Profile 선택
                   → Agent가 받아 대상 서버에 적용·결과 보고
 ```
 
-다음은 [설치 시작 안내](../bootstrap/README.md)를 보면 된다.
+처음 구축할 때는 [설치 시작 안내](../bootstrap/README.md), 설치 후에는 [운영·관리 안내](operations/README.md)를 보면 된다.

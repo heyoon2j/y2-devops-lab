@@ -28,7 +28,7 @@ Foreman/Puppet 설치, 등록 템플릿, GPU/MIG Custom Fact 수집기 및 실�
 코드 구성과 적용 절차는 [Puppet 코드 구성](../operations/PUPPET_CODE.md)을 참고한다.
 [Host Group과 코드 환경](ENVIRONMENTS.md), [이중화와 인증서](HA_AND_CERTIFICATES.md)에 운영 설계를 정리한다.
 
-[CSP별 시스템 정책](../policy/SYSTEM_POLICIES.md)에 OS 범위·팀 Fact·KC 전용 DNS/NTP와 후속 Profile 계획을 정리한다.
+[CSP별 시스템 정책](../policy/SYSTEM_POLICIES.md)에 OS 범위·중앙 팀 파라미터·KC 전용 DNS/NTP와 후속 Profile 계획을 정리한다.
 
 ## 분류 원칙
 

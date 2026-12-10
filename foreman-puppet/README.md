@@ -6,7 +6,9 @@ Foreman에서 노드를 분류하고, OpenVox Agent가 서버 설정을 주기�
 
 1. [디렉터리 안내](docs/DIRECTORY_GUIDE.md) — 각 폴더와 파일이 하는 일
 2. [설치 시작 안내](bootstrap/README.md) — 내가 수정할 입력과 실행 순서
-3. [문서 안내](docs/README.md) — 필요한 주제만 찾아보기
+3. [운영·관리 안내](docs/operations/README.md) — 설치 후 점검·변경·업데이트·백업
+
+필요한 상세 내용은 [문서 안내](docs/README.md)에서 찾는다.
 
 ## 현재 준비 상태
 

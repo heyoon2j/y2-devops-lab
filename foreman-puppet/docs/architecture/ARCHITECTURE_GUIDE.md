@@ -53,18 +53,9 @@ Smart Proxy는 Foreman의 플러그인과 다른 프로세스다. 같은 VM에 �
 Agent와 Compiler의 일상적인 통신 전체를 Smart Proxy가 중계하지 않는다.
 관리 서버의 Agent 패키지는 Server 의존성이며, 설치만으로 관리 서버의 정기 설정 적용을 켜지 않는다.
 
-| 구성 요소 | 패키지/선택 버전 | 관리 기준 |
-| --- | --- | --- |
-| Foreman | foreman 5.0.1 | 5.0 저장소의 전체 배포판 revision을 확인해 고정 |
-| Foreman Puppet 플러그인 | ruby-foreman-puppet | Foreman 5.0 호환 버전을 확인해 별도로 고정. 본체와 같은 버전 번호로 가정하지 않음 |
-| Smart Proxy | foreman-proxy | Foreman 5.0 저장소의 호환 패키지 버전/revision 고정 |
-| 설치 도구 | foreman-installer | Foreman 5.0 저장소의 호환 버전/revision 고정 |
-| OpenVox Server | openvox-server 9.2.0 | 같은 VM에 Agent 9.4.0 패키지도 설치 |
-| OpenVox Agent | openvox-agent 9.4.0 | Ubuntu 22/24/26, Rocky 8/9, Amazon Linux 2023 대상 |
-| AL2 OpenVox Agent | openvox-agent 8.33.0 | Amazon Linux 2만 8 계열 예외 |
-| DB | PostgreSQL 16 | Rocky 9 x86_64용 저장소·의존성 확인 후 16.x 전체 패키지 버전 기록 |
-| JVM | Java 21 | 지원되는 배포 패키지의 보안 패치 버전 기록 |
-| 웹/기타 Ruby 런타임 | 패키지 의존성·Installer가 요구하는 호환 구성 | 간접 의존성도 설치 목록과 보안 수정 여부 확인 |
+설치할 패키지명·제품/플러그인/Java 버전은 **[설치 시작 안내의 버전 표](../../bootstrap/README.md#설치할-패키지)**를 기준으로 한다.
+이 문서는 구성 요소의 역할과 연결을 설명하고 버전 표를 별도로 복제하지 않는다.
+관리 대상 Agent의 OS·CPU별 버전 예외는 [Agent 다운로드 표](../installation/OS_COMPATIBILITY.md#대상-agent-다운로드-목록)를 따른다.
 
 Remote Execution·Ansible·Katello는 현재 설치 범위에 포함하지 않는다.
 플러그인이나 의존성의 버전은 Foreman 본체 버전과 별도로 기록·점검한다.

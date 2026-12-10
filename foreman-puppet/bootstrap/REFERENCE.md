@@ -1,6 +1,6 @@
 # 설치 상세 참고
 
-처음 설치할 때는 [설치 시작 안내](README.md)를 먼저 읽는다. 이 문서는 입력 검증·템플릿·운영 주의사항의 상세 참고다.
+처음 설치할 때는 [설치 시작 안내](README.md)를, 설치 후에는 [운영·관리 안내](../docs/operations/README.md)를 읽는다. 이 문서는 입력 검증·템플릿·운영 주의사항의 상세 참고다.
 
 폐쇄망 환경이므로 [오프라인 설치 준비](../docs/installation/OFFLINE_INSTALLATION.md)를 먼저 따른다. 폐쇄망에서는 existing 저장소 모드와 로컬 GPG 키를 지정한다.
 
@@ -49,112 +49,16 @@ Agent는 Ubuntu 22/24/26, Rocky 8/9, AL2023의 x86_64/aarch64에 9.4.0, AL2만 8
 
 ## 입력 준비
 
-examples의 JSON을 저장소 밖으로 복사하거나 별도로 Git 추적을 제외한 작업 경로에 둔다.
-null은 미정 값이며 필요한 단계의 --apply를 차단한다. 비밀키·PAT·비밀번호는 입력에 넣지 않는다.
-
 ### 입력 파일은 언제 만드는가?
 
-**설치 명령 실행 전에 관리자가 예시를 복사해 직접 만든다.** --config는 파일 생성 옵션이 아니라
-이미 만든 JSON을 읽는 옵션이다. .tmpl 파일도 입력 화면이 아니며 JSON 값을 치환할 설정 원본이다.
-
-```text
-examples/server.json — 기본 구조·미정 null이 있는 예시
-        ↓ 최초에 복사
-local/server.json — 관리자가 실제 값을 입력하는 파일(Git 제외)
-        ↓ --config로 전달
-실행기가 .tmpl의 변수를 치환해 계획 출력
-        ↓ 같은 명령에 --apply 지정
-대상 서버의 설정·패키지에 적용
-```
-
-관리 서버에 프로젝트 파일을 준비한 다음 실행한다. 아래 /path/to는 실제 저장소 경로로 바꾼다.
-최초 복사 예시이며 입력 파일이 이미 있으면 덮어쓰지 말고 기존 파일을 편집한다.
-
-```sh
-cd /path/to/y2-devops-lab/foreman-puppet
-mkdir -p bootstrap/local
-cp bootstrap/examples/server.json bootstrap/local/server.json
-vi bootstrap/local/server.json
-```
-
-처음에는 OS·host_fqdn·Foreman 웹/내부 서비스/Puppet/CA 접속 이름·ca_mode·서버 내부용 인증서 경로·저장소 키 지문을
-확인해 입력한다. 호스트 이름은 예시가 아닌 실제 값이어야 하고 인증서 파일은 대상 서버에 준비한다.
-repo 단계는 해당 OS와 키 지문이 준비되면 실행할 수 있다. package_versions의 전체 revision을
-아직 모르면 저장소 적용 후 조회해서 **같은 server.json을 다시 편집**한다. install/ca-init/configure
-전에 해당 단계의 필수 값이 모두 준비되어야 한다. null이 있는 모든 단계가 한꺼번에 실행 가능한 것은 아니다.
-
-각 단계는 기본 계획 출력의 unresolved를 먼저 확인한다. unresolved가 비어 있어도 실제 DNS·TLS·
-NLB/SG·계정 권한 검증을 대체하지 않는다. 실제 적용은 대상 서버에서 sudo와 --apply로 실행한다.
-
-```sh
-# 저장소 등록 계획 → 입력 확인 후 실제 등록(예시)
-bash bootstrap/server/foreman-repo.sh --config bootstrap/local/server.json
-sudo bash bootstrap/server/foreman-repo.sh --config bootstrap/local/server.json --apply
-bash bootstrap/server/openvox-repo.sh --config bootstrap/local/server.json
-sudo bash bootstrap/server/openvox-repo.sh --config bootstrap/local/server.json --apply
-
-# 새 저장소에서 실제 배포판 버전 조회 → 같은 입력 파일의 package_versions 수정
-apt-cache policy foreman foreman-installer foreman-proxy ruby-foreman-puppet postgresql-16 openvox-agent openvox-server
-vi bootstrap/local/server.json
-```
-
-그다음 아래 Server1 단계에서 OpenVox 설치 → Foreman 설치 → CA 초기화 → 설정 적용 순으로
-계획/적용을 진행한다. config/ca-init 계획도 OpenVox Agent의 Ruby 설치 후 실행한다.
-처음 입력한 파일을 단계마다 새로 복사하는 것이 아니라 **계속 같은 파일을 사용**한다.
-개발·운영은 다른 서버에서 각자 입력 파일을 만들며 FQDN·인증서·CA 신원을 공유하지 않는다.
-
-| 입력 | 의미 |
-| --- | --- |
-| os.id/version/architecture | 실제 대상 OS/버전/아키텍처, --apply에서 대조 |
-| host_fqdn | 관리 VM hostname -f와 같은 고유 이름 |
-| foreman_fqdn / foreman_service_fqdn / puppet_fqdn / ca_fqdn | 웹 443·내부 연동 7443·Agent 8140 NLB 이름과 단일 CA 이름 |
-| puppet_certname | 최초 관리 서버에서 host_fqdn과 같아야 함 |
-| ca_mode | 최초 관리 서버는 internal_primary만 지원. Server2/Standby는 후속 단계 |
-| tls.ca_cert/host_cert/host_key | 서버 내부 HTTPS/서비스 인증용 CA·인증서·키 경로. NLB ACM 인증서와 별도 |
-| certname | Agent 고유 이름, 이미지에서 인증서/개인키를 공유하지 않음 |
-| puppet_environment | Agent 최초 코드 환경 development/production |
-| puppet_ca_fingerprint | Agent 입력에만 사용. 신뢰할 별도 경로에서 확인한 CA SHA-256 지문(콜론 구분) |
-| repository_keys | 저장소 서명키 primary fingerprint. Foreman 키의 실측값은 별도 확인 |
-| package_versions | 저장소에서 조회한 전체 Version-Release 문자열. 배포판 revision을 추정하지 않음 |
-
-NLB ACM 인증서의 SAN에는 foreman_fqdn을, 서버 내부용 인증서 SAN에는 host_fqdn과 foreman_service_fqdn(7443 접속 이름)을 포함한다. 필요한 웹/클라이언트 EKU·
-서비스별 허용 목록·읽기 권한은 실제 PKI/설치 환경에서 추가 검증한다.
-내장 CA 서버 인증서는 host_fqdn, puppet_fqdn, ca_fqdn을 포함하도록 초기화한다.
-서버별 인증서와 CA 키를 구분하고 개발 CA를 운영에 복제하지 않는다.
-
-배포판 전체 버전 확인 예시:
-
-```sh
-apt-cache policy foreman foreman-installer foreman-proxy ruby-foreman-puppet postgresql-16 openvox-agent openvox-server
-# RPM 대상에서는 yum/dnf --showduplicates list openvox-agent
-```
-
-간접 의존성 전체의 snapshot을 제공하지 않는다. 실제 revision은 기록하고 보안 수정이 필요한 경우
-개발 검증 후 갱신한다. 기존 Puppet 패키지를 암묵적으로 OpenVox로 교체하지 않는다.
+설치 전에 예제를 복사해 실제 값을 채운다. --config는 이미 만든 JSON을 읽는다.
+현재 Rocky 관리 서버의 입력·반입 경로·실행 순서는 [설치 시작 안내](README.md)를 따른다.
+server.json은 이전 Ubuntu 예제이고 server-rocky9.json이 현재 Rocky 입력이다.
+null/빈 값은 해당 단계의 apply를 막는다. 개인키·PAT·비밀번호는 입력 JSON에 넣지 않는다.
 
 ## 개발/운영 Server1의 단계
 
-아래는 **모두 계획 출력**이다. 입력과 공급 경로를 검증한 뒤 대상에서 필요한 명령에만 --apply를 붙인다.
-같은 서버에서 각 적용 단계는 로컬 잠금으로 직렬 실행한다.
-
-```sh
-bash bootstrap/server/foreman-repo.sh --config bootstrap/local/server.json
-bash bootstrap/server/openvox-repo.sh --config bootstrap/local/server.json
-bash bootstrap/server/openvox-install.sh --config bootstrap/local/server.json
-bash bootstrap/server/foreman-install.sh --config bootstrap/local/server.json
-bash bootstrap/server/ca-init.sh --config bootstrap/local/server.json
-bash bootstrap/server/configure.sh --config bootstrap/local/server.json
-```
-
-계획을 확인한 뒤 실제 적용 명령은 다음과 같다. 앞 절의 저장소 등록과 전체 버전 입력을 완료한 상태에서
-각 단계의 계획/결과를 확인하며 한 줄씩 실행한다. 아래 명령을 로컬 작업 PC에서 실행하지 않는다.
-
-```sh
-sudo bash bootstrap/server/openvox-install.sh --config bootstrap/local/server.json --apply
-sudo bash bootstrap/server/foreman-install.sh --config bootstrap/local/server.json --apply
-sudo bash bootstrap/server/ca-init.sh --config bootstrap/local/server.json --apply
-sudo bash bootstrap/server/configure.sh --config bootstrap/local/server.json --apply
-```
+실행 명령은 [설치 시작 안내](README.md#6-패키지-설치)를 기준으로 한다. 이 절은 실행기의 보호 조건만 설명한다.
 
 OpenVox 패키지를 먼저 설치해 설정 처리와 Installer가 사용할 Ruby를 확보한다.
 ca-init는 패키지 pin·실제 호스트·입력·서비스 중지 상태를 확인한 후 명시적인 초기화를 수행한다.
@@ -265,17 +169,7 @@ Rocky 9 x86_64 전환용 입력 초안은 [server-rocky9.json](examples/server-r
 관리 서버 repo/install/config/ca-init과 preflight는 Rocky 9 x86_64를 허용한다. 제품 패키지의 실제 제공·통합 설치는 아직 검증 전이다.
 Python은 추가하지 않는다. repo/install은 Bash+jq·curl(온라인 키 사용 시)·GPG·RPM·DNF를, config는 OpenVox에 포함된 Ruby를 사용한다.
 
-```sh
-cp bootstrap/examples/server-rocky9.json /root/foreman-server.json
-# JSON을 편집: FQDN/인증서/정확한 package_versions/저장소/키 값을 입력한다.
-bash bootstrap/server/foreman-repo.sh --config /root/foreman-server.json
-bash bootstrap/server/openvox-repo.sh --config /root/foreman-server.json
-bash bootstrap/server/openvox-install.sh --config /root/foreman-server.json
-bash bootstrap/server/foreman-install.sh --config /root/foreman-server.json
-```
-
-위 명령은 plan만 출력한다. `unresolved`를 모두 해결한 후 검증한 단계에만 `--apply`를 붙인다.
-OpenVox 설치 후 ca-init을 계획·실행하고 Foreman 설정 단계를 계획·실행한다. CA/PKI·최초 서명·정기 Agent 실행은 별도 검증한다.
+명령·입력 작성 순서는 [설치 시작 안내](README.md)를 따른다.
 
 Rocky 입력의 기본 `repositories.mode`는 `existing`이다.
 

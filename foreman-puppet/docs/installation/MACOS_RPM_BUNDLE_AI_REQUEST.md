@@ -26,7 +26,7 @@
 | foreman | Foreman 웹·API | 5.0.1 |
 | foreman-installer | 설치·설정 | 5.0.1-1.el9 |
 | foreman-proxy | Smart Proxy | 5.0.1-1.el9 |
-| rubygem-foreman_puppet | Foreman Puppet 플러그인 | 미확정. 10.1.3 검토 후보이며 Foreman 5.0 RPM 확인 필요 |
+| rubygem-foreman_puppet | Foreman Puppet 플러그인 | 11.2.1 — Foreman 5.0 패키징 기준, 전체 RPM release·서명 확인 필요 |
 | openvox-server | OpenVox Server·내장 CA | 9.2.0 |
 | openvox-agent | 서버 의존 런타임 | 9.4.0 |
 
