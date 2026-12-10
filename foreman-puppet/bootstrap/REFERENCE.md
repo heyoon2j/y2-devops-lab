@@ -301,3 +301,65 @@ foreman-installer의 추가 의존성 설치에는 이 DNF 명령줄 허용 목�
 Rocky는 `config/packages/foreman-rpm.json`을 사용한다. PostgreSQL 16 AppStream 선택·module 충돌은
 관리자가 사전 검토하며 스크립트가 module 전환이나 DB 재초기화를 자동 실행하지 않는다.
 정확한 RPM 이름·지원 버전·x86_64 제공은 사내/공식 repoquery로 확인한 뒤 핀을 채운다.
+
+## Java와 런타임 관리
+
+### OpenJDK와 Temurin의 차이
+
+| 이름 | 의미 |
+| --- | --- |
+| OpenJDK | Java의 오픈소스 구현 프로젝트 |
+| Eclipse Temurin | Eclipse Adoptium이 OpenJDK 소스를 빌드·테스트해 제공하는 배포판 |
+| Rocky의 java-21-openjdk | Rocky 저장소가 RPM으로 제공하는 OpenJDK 배포본 |
+
+Temurin은 OpenJDK와 무관한 별도 Java 구현이 아니다. 공급자·패키징·업데이트 경로가 다른 OpenJDK 배포판이다.
+[OpenJDK 프로젝트](https://openjdk.org/), [Eclipse Temurin 소개](https://adoptium.net/temurin/)를 참고한다.
+[jdk.java.net 아카이브](https://jdk.java.net/archive/)에 JDK 21 파일이 있다는 이유만으로 최신 보안 수정이 유지되는 배포본이라고 판단하지 않는다.
+
+### 이번 다운로드·배치 기준
+
+- 관리 서버: Rocky 9 x86_64. Java 21 LTS를 선택하고 **사용자가 제시한 최소 기준 21.0.13 이상**을 확인한다.
+  이는 모든 취약점이 해소됐다는 판정이 아니며 공급자 보안 권고·실제 빌드·OpenVox 호환성을 함께 확인한다.
+- [Temurin 공식 다운로드](https://adoptium.net/temurin/releases/?version=21&os=linux&arch=x64&package=jdk)에서
+  **Linux / x64 / JDK / tar.gz**를 선택한다. 맥북에서 받아도 macOS/ARM용을 선택하지 않는다.
+- 실제 제공 버전·빌드 번호·파일명·출처·서명/해시를 기록한다. 현재 특정 tar.gz를 다운로드하거나 실서버에서 검증한 상태는 아니다.
+- 서명·해시를 검증한 뒤 버전별 경로에 배치한다. 설치 디렉터리와 링크는 root가 관리하고 서비스 계정에 쓰기 권한을 주지 않는다.
+
+```text
+/opt/java/
+├── jdk-21.0.13+실제빌드번호/  # 예시 이름. 실제 받은 버전/빌드로 변경
+└── openvox-current -> 위 경로
+```
+
+Rocky의 `/etc/sysconfig/puppetserver`에 다음 설정을 사용한다. 기존 JVM 옵션 등 다른 설정은 보존한다.
+
+```sh
+JAVA_BIN=/opt/java/openvox-current/bin/java
+```
+
+[OpenVox Server 공식 사전 요구 사항](https://docs.openvoxproject.org/openvox-server/latest/install_pre.html)은
+외부 JDK 사용 시 JAVA_BIN 지정을 안내한다. 배포판 JDK 외의 공급자 빌드는 실제 기동·Agent 통신 검증 후 적용한다.
+JAVA_HOME이나 shell PATH만 변경한 것으로 systemd 서비스가 새 Java를 사용한다고 가정하지 않는다.
+현재 bootstrap은 이 Java 배치·JAVA_BIN 설정을 자동 적용하지 않는다. installer 재실행 후에도 값이 유지되는지 확인한다.
+
+**경로 지정은 RPM의 Java 의존성을 대신 충족하지 않는다.** 받은 OpenVox Server RPM의 Requires와 설치 트랜잭션을 확인한다.
+필요한 OS Java RPM이 함께 설치될 수 있으며, 이를 --nodeps로 우회하거나 강제 삭제하지 않는다.
+그 경우 서비스가 실제 사용하는 전용 JDK와 설치된 OS Java RPM을 모두 보안 업데이트 대상으로 기록한다.
+
+### 교체와 다른 런타임의 관리
+
+| 구성 요소 | 관리 방식 |
+| --- | --- |
+| Java | 전용 버전 경로 + JAVA_BIN. 보안 업데이트 확인·반입·교체는 직접 수행 |
+| Foreman·플러그인·Smart Proxy | 공식 RPM과 installer로 호환 조합 관리 |
+| Foreman용 Ruby·Rails | 호환되는 OS/Foreman RPM 조합. 임의 gem update·런타임 경로 변경 금지 |
+| OpenVox Server·Agent와 Agent 내장 Ruby | 제품 패키지 단위 업데이트. 내장 Ruby만 교체하지 않음 |
+| PostgreSQL·Apache·OpenSSL | OS/공식 저장소 패키지와 공급자 보안 수정으로 관리 |
+| Puppet 코드·Hiera | Git 이력과 배포 버전으로 관리 |
+| Node.js·npm·컴파일러 | 직접 소스 빌드할 때 준비. 공식 RPM 설치를 위해 별도 빌드 환경을 운영 서버에 만들지 않음 |
+
+Java 교체는 새 버전 디렉터리에 준비 → 개발 검증 → 점검 시간에 링크 변경 → OpenVox Server 재시작 순서다.
+실행 중인 JVM은 링크만 바꿔도 교체되지 않는다. `/opt/java/openvox-current/bin/java -version`으로 선택 경로를 확인하고,
+재시작된 서비스의 실행 경로·로그·Catalog/Report 및 Agent 통신까지 확인한다. 실패 시 이전 링크로 되돌린 뒤 다시 재시작한다.
+이전 디렉터리는 검증 완료 전 삭제하지 않는다. 제품/플러그인 업데이트의 DB 마이그레이션은 Java 링크 롤백으로 복구되지 않으므로
+DB·설정·CA 상태 백업과 해당 제품의 복구 절차를 별도로 따른다.

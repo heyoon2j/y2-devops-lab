@@ -38,7 +38,9 @@ Ubuntu 20/22/24·Rocky 8/9·Amazon 2/2023의 x86_64/ARM64 **14개 조합과 버�
 온라인 키 다운로드를 사용할 때는 `curl`도 필요하다. 반입·사내 저장소로 먼저 준비하고, config에 쓰는 Ruby는 OpenVox 내장 런타임을 사용한다.
 표는 직접 요청할 제품 패키지 목록이다. Apache·Java·관련 라이브러리 등 전체 의존성 RPM은
 `dnf download --resolve --alldeps`로 함께 해결하며 실제 목록을 번들 manifest에 기록한다.
-Java·Apache·Ruby·사전 도구의 개별 버전은 아직 고정하지 않았으며 선택한 제품 RPM의 요구 조건과 실제 의존성 해석 결과를 기록한다.
+Java는 **OpenJDK 기반 Temurin 21 LTS, 사용자 최소 기준 21.0.13 이상**의 Linux x64 JDK tar.gz를 후보로 준비하고 전용 경로를 지정한다. 실제 제공 빌드·OpenVox 기동은 검증 전이다.
+Apache·Ruby·사전 도구의 개별 버전은 아직 고정하지 않았으며 선택한 제품 RPM의 요구 조건과 실제 의존성 해석 결과를 기록한다.
+[OpenJDK/Temurin 차이·다운로드·JAVA_BIN·교체 절차](REFERENCE.md#java와-런타임-관리)를 따른다. 전용 JDK를 지정해도 RPM의 Java 의존성은 별도로 충족해야 한다.
 OpenVox Server와 함께 쓰는 Agent는 관리 서버에도 설치한다. Python을 별도로 설치하는 구성은 아니다.
 
 

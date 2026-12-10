@@ -51,6 +51,8 @@ foreman-installer의 --full-help를 대조해야 한다. 모든 설정 조합을
 설치 JSON을 언제 만들고 무엇을 실행하는지는 [입력 파일 생성부터 적용까지](../../bootstrap/REFERENCE.md#입력-파일은-언제-만드는가)를 따른다.
 --config는 이미 만든 파일을 읽으며, 예시 복사·값 입력은 첫 repo 실행 전에 관리자가 수행한다.
 
+Java는 [별도 경로·런타임 관리](../../bootstrap/REFERENCE.md#java와-런타임-관리)를 따른다. OpenJDK 기반 Temurin 21 LTS 후보와 JAVA_BIN 지정·RPM 의존성 충족을 구분한다. 현재 설치 실행기가 이 배치를 자동 적용하지는 않는다.
+
 ## 입력 파일과 사전 점검
 
 [dev.example.yaml](../../server/dev.example.yaml)은 설치 입력을 정리하는 표본이다.
