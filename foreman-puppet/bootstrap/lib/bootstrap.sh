@@ -3,16 +3,24 @@
 set -euo pipefail
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 action=${1:-}; shift || true
-usage() { echo "Usage: $action --config INPUT.json [--apply] (default: read-only plan)"; }
-input=; apply=false
+usage() {
+  if [[ $action == agent-* ]]; then
+    echo "Usage: $action --config INPUT.json [--apply] (default: read-only plan)"
+  else
+    echo "Usage: $action [--config INPUT.json] [--apply] (default: read-only plan, bootstrap/local/server.json)"
+  fi
+}
+input=; apply=false; local_packages=false
 while (($#)); do
   case $1 in
     --help|-h) usage; exit 0;;
     --config) [[ $# -ge 2 ]] || { usage >&2; exit 1; }; input=$2; shift 2;;
     --apply) apply=true; shift;;
+    --local-packages) local_packages=true; shift;;
     *) echo "Unknown argument: $1" >&2; exit 1;;
   esac
 done
+[[ -n $input || $action == agent-* ]] || input=$root/local/server.json
 [[ -n $input && -f $input ]] || { usage >&2; exit 1; }
 case $action in
   *-config|ca-init)
@@ -47,6 +55,25 @@ if [[ $repo_mode == existing ]]; then
     [[ $repo_id =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$ ]] || { error 'Invalid repository ID'; continue; }
     repo_args+=("--enablerepo=$repo_id" "--setopt=$repo_id.gpgcheck=1")
   done
+fi
+# Public management installers consume imported RPMs; legacy/Agent internals remain separate.
+if $local_packages; then
+  [[ $action == foreman-install || $action == openvox-install ]] || error 'Local package mode is only for management package installation'
+  [[ $os_id/$os_version/$arch == rocky/9/x86_64 ]] || error 'Imported management RPMs require Rocky 9 x86_64'
+  [[ $repo_mode == existing ]] || error 'Management installation requires repositories.mode=existing; prepare server/repo.sh first'
+  local_id=$(get .repositories.local_id); local_id=${local_id:-foreman-import}
+  [[ $local_id =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]] || error 'Invalid local repository ID'
+  jq -e --arg id "$local_id" '(.repositories.enabled_ids // []) | index($id) != null' "$input" >/dev/null || error 'Include local_id in repositories.enabled_ids'
+  local_path=$(get .repositories.local_path)
+  [[ -n $local_path ]] || error 'Set repositories.local_path'
+  [[ $local_path == /* ]] || local_path=$root/$local_path
+  if [[ $local_path =~ ^/[A-Za-z0-9_./-]+$ && /$local_path/ != */../* && /$local_path/ != */./* ]]; then
+    [[ -f $local_path/repodata/repomd.xml && ! -L $local_path ]] || error 'Prepare the imported RPM repository metadata first'
+    # Override product repo URLs even if an older external definition has the same ID.
+    repo_args+=("--setopt=$local_id.baseurl=file://$local_path" "--setopt=$local_id.mirrorlist=" "--setopt=$local_id.metalink=")
+  else
+    error 'Invalid repositories.local_path'
+  fi
 fi
 if [[ $action == *-repo ]]; then
   product=openvox; [[ $action != foreman-repo ]] || product=foreman

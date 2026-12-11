@@ -157,7 +157,7 @@ PostgreSQL 16 AppStream 제공·기존 module/DB 충돌을 확인한다. 스크�
 bash bootstrap/server/repo.sh
 ```
 
-repo.sh의 기본 입력은 bootstrap/local/server.json이다. 다른 입력이면 --config 경로를 명시한다.
+관리 서버의 repo/install/CA/config 명령은 모두 bootstrap/local/server.json을 기본 입력으로 읽는다. 다른 입력이면 --config 경로를 명시한다. 기존 파일은 자동 생성하거나 덮어쓰지 않는다.
 기본은 plan이며 아무것도 설치하지 않는다. unresolved가 비었는지 확인한 뒤 root로 적용한다.
 
 ```sh
@@ -169,8 +169,10 @@ bash bootstrap/server/repo.sh --apply
 이 단계는 다운로드·createrepo_c·제품 설치를 하지 않는다. 잘못된 의존성/OS 버전까지 보증하지 않으므로 설치 트랜잭션 검토가 필요하다.
 OS/Java RPM은 승인된 OS 키도 RPM 키 DB에 준비해야 한다. 별도 서명자가 있으면 승인된 키를 먼저 검증·등록한다.
 
-기존 foreman-repo.sh/openvox-repo.sh와 config/repos는 기존 managed/외부 repo 방식의 호환용이다.
-현재 설치 순서에서는 실행하지 않는다. 기존 스크립트의 로컬 키 입력은 절대 경로만 받는다.
+기존 foreman-repo.sh/openvox-repo.sh도 이제 repo.sh로 연결된다. 둘 다 실행할 필요 없이 repo.sh 한 번만 사용한다.
+config/repos 템플릿은 현재 관리 서버 설치에 사용하지 않는다. Agent/이전 입력의 내부 호환 코드로 보존한다.
+관리 서버 install 명령은 Rocky 9 x86_64·existing 모드·반입 저장소 metadata를 요구하며 제품 저장소 주소를 file://로 고정한다.
+enabled_ids에 별도로 넣은 OS/DB 저장소는 승인된 내부 저장소인지 확인한다.
 
 Java는 승인된 활성 저장소만 남긴 상태에서 아래 조회·트랜잭션 검토를 수행한다. 아직 설치하지 않는 명령이다.
 
@@ -186,8 +188,8 @@ dnf --assumeno install java-21-openjdk-headless
 이어서 아래 명령도 plan으로 보고 단계별로 --apply를 붙인다. 한꺼번에 자동 실행하지 않는다.
 
 ```sh
-bash bootstrap/server/openvox-install.sh --config bootstrap/local/server.json
-bash bootstrap/server/foreman-install.sh --config bootstrap/local/server.json
+bash bootstrap/server/openvox-install.sh
+bash bootstrap/server/foreman-install.sh
 ```
 
 install 단계는 모든 repo를 끈 뒤 enabled_ids만 허용하고 서명 검사를 강제한다.
@@ -215,8 +217,8 @@ JAVA_BIN 지정은 아직 수동 단계다. Java는 관리 서버의 OpenVox Ser
 다음도 먼저 plan으로 확인하고, 필요한 조건을 충족한 뒤 각 명령에 --apply를 붙인다.
 
 ```sh
-bash bootstrap/server/ca-init.sh --config bootstrap/local/server.json
-bash bootstrap/server/configure.sh --config bootstrap/local/server.json
+bash bootstrap/server/ca-init.sh
+bash bootstrap/server/configure.sh
 ```
 
 최초 CA 초기화 시 puppetserver는 중지 상태여야 한다. 기존 CA가 있으면 재생성하지 않는다.

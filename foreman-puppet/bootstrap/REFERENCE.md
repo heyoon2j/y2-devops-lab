@@ -23,7 +23,7 @@ bootstrap/
 │   └── versions.json                    # upstream 기준 버전
 ├── server/
 │   ├── repo.sh                          # 현재 기본: 반입 RPM으로 로컬 repo 연결
-│   ├── foreman-repo.sh / openvox-repo.sh # 기존 외부/managed repo 호환용
+│   ├── foreman-repo.sh / openvox-repo.sh # repo.sh를 호출하는 호환 이름
 │   ├── openvox-install.sh / foreman-install.sh
 │   ├── ca-init.sh                       # 명시적인 최초 CA 초기화/기존 완전한 CA 검증
 │   └── configure.sh                     # 두 answers를 함께 적용
@@ -40,6 +40,8 @@ bootstrap/
 
 **Python/PyYAML은 사용하지 않는다.** 초기 repo/install에는 Bash·jq·curl·GnuPG·OpenSSL·coreutils(timeout)·
 flock·OS 패키지 관리자가 필요하다. 이 도구는 이미지/초기 준비에서 설치한다.
+관리 서버의 공개 repo 진입점은 반입 RPM 저장소만 준비하며 install은 file:// 제품 경로를 사용한다. config/repos의 외부 템플릿은 Agent/이전 입력 내부 호환용이며 현재 관리 서버 순서에서는 읽지 않는다.
+
 config/ca-init는 먼저 설치한 openvox-agent의 /opt/puppetlabs/puppet/bin/ruby를 사용한다.
 시스템 Ruby가 있으면 대체 실행도 가능하지만 대상 노드에 별도 Ruby 버전 관리 체계를 만들지 않는다.
 FOREMAN_BOOTSTRAP_RUBY는 격리 테스트/관리 작업에서 실행 경로를 명시하는 옵션이다.

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# server: openvox-repo. Defaults to plan-only; pass --apply explicitly on the target.
+# Compatibility name: both products now use the imported local RPM repository.
 set -euo pipefail
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
-exec bash "$script_dir/../lib/bootstrap.sh" openvox-repo "$@"
+exec bash "$script_dir/repo.sh" "$@"
