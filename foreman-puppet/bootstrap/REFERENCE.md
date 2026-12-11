@@ -1,202 +1,95 @@
 # 설치 상세 참고
 
-처음 설치할 때는 [설치 시작 안내](README.md)를, 설치 후에는 [운영·관리 안내](../docs/operations/README.md)를 읽는다. 이 문서는 입력 검증·템플릿·운영 주의사항의 상세 참고다.
-
-폐쇄망 환경이므로 [오프라인 설치 준비](../docs/installation/OFFLINE_INSTALLATION.md)를 먼저 따른다. 폐쇄망에서는 existing 저장소 모드와 로컬 GPG 키를 지정한다.
-
-> **관리 서버 현황:** 관리 서버 전환 목표는 Rocky Linux 9 x86_64다. Foreman·플러그인·Smart Proxy·OpenVox Server·PostgreSQL의 이 조합 지원 및 패키지 제공은 아직 검증하지 않았다. bootstrap·설정·사전 점검은 Rocky 9 x86_64 입력을 처리한다. 기존 server.json은 Ubuntu 예제로 보존하며 Rocky는 server-rocky9.json을 사용한다. 실제 RPM 제공·설치는 미검증이다. Agent 지원 표와 관리 서버 설치 지원은 별개다.
-
-설정 원본과 실행 단계를 분리한다. 기본 실행은 변경 없는 JSON 계획 출력이며 --apply를 명시해야
-실제 대상에서 적용한다. 이 저장소에서 실제 EC2·NLB·DB·CA를 생성하거나 서비스를 실행하지 않았다.
+관리 서버는 [설치 시작 안내](README.md), 전체 배치는 [디렉터리 안내](../docs/DIRECTORY_GUIDE.md), 설치 후에는 [운영 안내](../docs/operations/README.md)를 따른다.
+설치기는 외부 제품 저장소를 등록하거나 패키지·공개키를 다운로드하지 않는다. 기본 실행은 계획 출력이며 --apply에서만 변경한다.
 
 ## 구성과 런타임
 
-```text
-bootstrap/
-├── config/
-│   ├── agent/repos/                     # 대상 Agent용 APT/YUM 저장소 원본
-│   ├── server/foreman.answers.yaml.tmpl  # 내부 HTTPS·로컬 PostgreSQL
-│   ├── server/openvox.answers.yaml.tmpl  # 내장 CA·Compiler·Proxy·연동
-│   ├── agent/puppet.conf.tmpl            # Agent 접속·실행 설정, 인증서는 기본 SSL 경로
-│   ├── packages/                        # 설치할 패키지 목록
-│   └── versions.json                    # upstream 기준 버전
-├── server/
-│   ├── repo.sh                          # 현재 기본: 반입 RPM으로 로컬 repo 연결
-│   ├── foreman-repo.sh / openvox-repo.sh # repo.sh를 호출하는 호환 이름
-│   ├── openvox-install.sh / foreman-install.sh
-│   ├── ca-init.sh                       # 명시적인 최초 CA 초기화/기존 완전한 CA 검증
-│   └── configure.sh                     # 두 answers를 함께 적용
-│       # foreman-config.sh와 openvox-config.sh도 같은 전체 구성의 호환 진입점
-├── agent/repo.sh / install.sh / config.sh
-├── user-data/                           # cloud-init·직접 API 호출 Bash 함수·독립 Go 구현
-├── packages/                            # 반입 rpm·keys·manifests (실제 파일 Git 제외)
-│   # 실제 입력은 config/server.json을 직접 편집
-└── lib/
-    ├── local-repo.sh                    # 반입 RPM·키 검증 및 file:// repo 작성
-    ├── bootstrap.sh                     # Bash+jq: 저장소·패키지 단계 및 진입점
-    └── configure.rb                     # OpenVox의 Ruby 표준 라이브러리: 설정·CA 처리
-```
-
-**Python/PyYAML은 사용하지 않는다.** 초기 repo/install에는 Bash·jq·curl·GnuPG·OpenSSL·coreutils(timeout)·
-flock·OS 패키지 관리자가 필요하다. 이 도구는 이미지/초기 준비에서 설치한다.
-관리 서버의 공개 repo 진입점은 반입 RPM 저장소만 준비하며 install은 file:// 제품 경로를 사용한다. Agent의 APT/YUM 원본은 config/agent/repos에 둔다. 사용하지 않는 Foreman 외부 저장소 템플릿은 제거했다.
-
-config/ca-init는 먼저 설치한 openvox-agent의 /opt/puppetlabs/puppet/bin/ruby를 사용한다.
-시스템 Ruby가 있으면 대체 실행도 가능하지만 대상 노드에 별도 Ruby 버전 관리 체계를 만들지 않는다.
-FOREMAN_BOOTSTRAP_RUBY는 격리 테스트/관리 작업에서 실행 경로를 명시하는 옵션이다.
-서버 answers는 YAML(Psych), JSON, INI 처리에 Ruby 표준 라이브러리만 사용한다.
-
-기존 Ubuntu 서버 예제는 Ubuntu 24.04 x86_64, Foreman 5.0.1/OpenVox Server 9.2.0/Agent 9.4.0/로컬 PostgreSQL 16 예제 기준이다. Rocky 9 x86_64는 별도 입력과 RPM 분기를 사용하며 실제 지원·패키지 검증은 필요하다.
-Agent는 Ubuntu 22/24/26, Rocky 8/9, AL2023의 x86_64/aarch64에 9.4.0, AL2만 8.33.0을 사용한다.
-지원 입력과 실제 OS 설치·Foreman/OpenVox 9 통합 검증은 다르며 후자는 아직 미검증이다.
-단계별 인프라는 [개발·운영 계획](../docs/installation/PHASED_ROLLOUT.md)을 따른다.
+관리 서버는 Rocky 9 x86_64, 대상 Agent는 Ubuntu 22/24/26·Rocky 8/9·AL2/2023의 x86_64/aarch64 입력을 처리한다.
+Ubuntu20은 다운로드/버전 지원 확인 TODO이며 설치기에 아직 허용하지 않는다. 입력 처리와 실제 제품 설치·통합 검증은 별개다.
+Python은 추가하지 않는다. 설치 준비는 Bash·jq·GPG·SHA256·RPM/DNF 또는 dpkg/APT를 사용하며, config/CA는 OpenVox 내장 Ruby를 사용한다.
+Bash·jq 등 초기 도구는 이미지/승인 OS 패키지로 먼저 준비한다. 관리 서버 Java 설치와 JAVA_BIN 지정은 수동 단계다.
 
 ## 입력 준비
 
-### 입력 파일은 언제 만드는가?
-
-설치 전에 config/server.json 또는 config/agent.json을 직접 편집한다. --config는 이미 만든 JSON을 읽는다.
-현재 Rocky 관리 서버의 입력·반입 경로·실행 순서는 [설치 시작 안내](README.md)를 따른다.
-config/server.json은 현재 Rocky 9 관리 서버 입력이다. 이전 Ubuntu 입력은 tests/fixtures/bootstrap/server.json에 검증용으로만 보관한다.
-null/빈 값은 해당 단계의 apply를 막는다. 개인키·PAT·비밀번호는 입력 JSON에 넣지 않는다.
+config/server.json·config/agent.json은 직접 편집하는 입력이고 템플릿이 아니다. config/server/*.tmpl·config/agent/puppet.conf.tmpl이 실제 설정 원본이다.
+JSON에 비밀번호·PAT·개인키 내용을 넣지 않는다. 환경별 수정 입력은 별도 보관하고 pull 전에 백업한다.
+config/package-lists는 설치할 패키지 이름이며, packages는 다운로드한 실제 파일이다. 상대 파일 경로는 bootstrap 기준이다.
 
 ## 개발/운영 Server1의 단계
 
-실행 명령은 [설치 시작 안내](README.md#6-패키지-설치)를 기준으로 한다. 이 절은 실행기의 보호 조건만 설명한다.
-
-OpenVox 패키지를 먼저 설치해 설정 처리와 Installer가 사용할 Ruby를 확보한다.
-ca-init는 패키지 pin·실제 호스트·입력·서비스 중지 상태를 확인한 후 명시적인 초기화를 수행한다.
-완전한 기존 CA는 검증만 하고 보존한다. 일부만 남은 CA·기존 외부 PKI SSL 상태·이전 CA 경로는
-자동 초기화/변환하지 않고 중단한다. 일반 configure에는 CA setup 명령이 없다.
-생성된 CA의 전체 상태를 즉시 암호화된 외부 저장소에 백업하고 지문을 별도 기록한다.
-
-configure는 두 native answers 원본을 병합한다. 기존 비밀값·미관리 모듈 값은 보존하고 root 전용으로 백업한다.
-기존 answers는 root 소유 0600이어야 하며 YAML 주석/서식은 재작성된다. 중복 키·템플릿 충돌은 거부한다.
-설치된 Installer --full-help와 scenario의 answers 경로를 대조한다. 옵션 존재가 런타임 호환성 보장은 아니다.
-기존 server_ca=false 설정은 자동으로 내장 CA로 전환하지 않는다.
-Installer는 서비스 시작/변경을 할 수 있고, 출력은 /var/log/foreman-openvox-bootstrap의 root 전용 로그에 저장한다.
-DB는 아직 localhost/db_manage=true이며 RDS 이전·Server2 설치는 별도 단계로 구현해야 한다.
-
-내장 CA 발급은 autosign=false로 시작한다. Smart Proxy의 CA 기능을 켜되 자동 등록은 토큰 없이 수행하지 않는다.
-설치 뒤 Proxy 등록·Puppet/CA 기능·Foreman 허용 목록·환경/Class API·ENC·Facts/Report를 실제 검증한다.
-웹/API는 NLB TLS 443의 ACM → HTTP backend 80, 내부 연동은 TCP 7443 → backend 443을 사용한다. ENC/Facts/Report·Proxy 서비스 인증은
-foreman_service_fqdn:7443의 NLB TCP passthrough로 연결하고 tls.* 자료를 사용한다. Proxy→Puppet API와 Agent는 내장 CA 신원을 사용한다.
-ACM ARN은 [계획 입력](../server/dev.example.yaml)의 NLB 항목에 두며 이 설치 실행기가 AWS에 적용하지 않는다.
-서버 내부용 인증서도 별도로 준비해야 한다. [ACM/내부 TLS](../docs/architecture/ACM_AND_BACKEND_TLS.md)를 따른다.
-CA 자동 갱신은 이번 단계에서 활성화하지 않는다. 기본 유효기간·만료 감시와 수동 갱신/폐기를 준비하고
-자동 갱신은 선택 버전에서 CA/Agent 동작·백업·CRL 반영까지 검증한 후 활성화한다.
+관리 서버는 repo.sh → Java RPM 수동 설치·경로 지정 → openvox-install.sh → foreman-install.sh → ca-init.sh → configure.sh 순서다.
+실행 전 각각 계획을 검토하고 --apply한다. repo.sh는 키 지문·RPM 서명·아키텍처를 확인한 뒤 file:// repo를 만든다.
+install은 지정 ID만 허용하고 제품 주소를 반입 경로로 고정한다. 별도로 허용한 OS/DB repo와 installer가 볼 활성 repo도 승인된 내부 저장소여야 한다.
+CA는 기존 상태를 재생성하지 않으며 최초 구성 후 전체 상태를 일관성 있게 백업한다. config는 기존 비밀값을 보존하고 native answers를 병합한다.
+현재 자동 적용 범위는 최초 Server1·로컬 DB다. RDS·Server2·CA 승계는 후속이며 [단계별 구축](../docs/installation/PHASED_ROLLOUT.md)을 따른다.
+웹은 NLB TLS443→HTTP80, 내부는 TCP7443→HTTPS443, Agent는 TCP8140 passthrough다. 내부 HTTPS 설정/신뢰 자료는 별도로 준비한다.
+[구성 계획](../docs/architecture/dev-plan.yaml)은 실행 입력이 아니다. AWS/NLB를 이 설치기가 생성하지 않는다.
 
 ## Agent 설치·인증서 등록
 
-입력 파일 config/agent.json은 **Agent를 설치할 대상 서버에서**, 최초 repo 명령 전에 편집한다.
-AL2는 config/agent.json의 os를 amzn/2 및 실제 CPU로 바꾸고 Agent 8.33.0의 정확한 패키지 버전을 입력한다.
+외부 repo 등록 단계는 없다. OS·CPU가 같은 대상 노드에서 반입한 Agent·의존성 번들을 사용한다.
+예: bootstrap/packages/agent/ubuntu-24.04-x86_64/ 안에 DEB와 SHA256SUMS를 넣는다. Rocky/AL은 별도 폴더에 RPM을 넣는다.
+Agent만 설치할 때 Java는 필요 없다. 대상 노드에 공통 관리 서버 RPM 묶음을 복사해 설치하지 않는다.
+
+다운로드 환경에서 먼저 공식 RPM 서명 또는 Debian의 서명된 저장소 metadata와 패키지 해시를 검증한다.
+그 뒤 **해당 번들 폴더에서** 파일명만 담은 목록을 만든다. 두 명령 중 해당 확장자만 사용한다.
 
 ```sh
-cd /path/to/y2-devops-lab/foreman-puppet
-vi bootstrap/config/agent.json
+sha256sum -- *.deb > SHA256SUMS
+# RPM 번들이라면 위 대신 다음을 실행
+# sha256sum -- *.rpm > SHA256SUMS
+sha256sum SHA256SUMS
 ```
 
-OS·puppet_fqdn·ca_fqdn·고유 certname·코드 환경·저장소 키 지문을 입력한다. 저장소 적용 후 실제
-Agent 패키지 전체 버전을 조회해 같은 파일에 기록하고, config 단계 전 신뢰할 경로에서 확인한
-내장 CA 지문도 입력한다. 각 단계의 계획을 확인한 뒤 실제 대상에서만 sudo와 --apply를 사용한다.
+마지막 64자리 값을 승인된 별도 기록으로 보관하고 config/agent.json의 packages.manifest_sha256에 넣는다.
+번들과 함께 받은 검증되지 않은 목록을 그대로 신뢰하지 않는다. 이는 자체 생성한 해시만으로 공식 출처를 증명한다는 뜻이 아니다.
 
+| Agent 입력 | 내용 |
+| --- | --- |
+| os | 실제 OS·버전·CPU. x86_64/aarch64 입력이며 DEB 내부 arch는 amd64/arm64 |
+| packages.path | 해당 OS·CPU 번들 경로 (예: packages/agent/ubuntu-24.04-x86_64) |
+| packages.manifest_sha256 | 승인한 SHA256SUMS 자체의 SHA256 |
+| package_versions.openvox-agent | 반입 패키지의 정확한 VERSION-RELEASE. AL2는 8.33.0, 나머지는 9.4.0 기준 |
+| repository_key_files.openvox·repository_keys.openvox | RPM일 때만 필요한 로컬 공개키 경로·40자리 주 지문 |
+| puppet_fqdn·ca_fqdn·certname·puppet_environment | 실제 접속 주소·노드 신원·코드 환경 |
+| puppet_ca_fingerprint | 별도 신뢰 경로로 확인한 내장 CA SHA256 지문 |
 
 ```sh
-bash bootstrap/agent/repo.sh --config bootstrap/config/agent.json
-bash bootstrap/agent/install.sh --config bootstrap/config/agent.json
-bash bootstrap/agent/config.sh --config bootstrap/config/agent.json
+bash bootstrap/agent/install.sh
+bash bootstrap/agent/config.sh
 ```
 
-Agent config는 puppet.conf만 배치한다. CSR 생성·승인·첫 apply·정기 서비스 시작은 자동 실행하지 않는다.
-INI의 미관리 키/섹션은 보존하고 관리 키가 다른 섹션에 중복되면 거부한다. 주석/서식은 재작성된다.
-이전 외부 PKI 경로(localcacert/hostcert/hostprivkey/ssldir) override가 있으면 전환 검토 전 중단한다.
-기존 Agent CA 지문이나 기존 certname이 입력과 다르면 신원/신뢰를 자동 교체하지 않고 중단한다.
-
-계획에 출력된 bootstrap_instructions.argv는 **다음에 수동 실행할 안내**이며 config --apply도 실행하지 않는다.
-실제 설치된 Agent의 도움말과 CA 지문을 확인한 뒤 안내의 puppet ssl bootstrap --ca-fingerprint … --waitforcert 0을
-실행한다. 서명 전 종료 오류는 CSR 대기일 수 있으며 전체 등록 성공으로 처리하지 않는다.
-관리자가 Foreman 등록 호스트/고유 certname과 대조해 승인한 뒤 다시 bootstrap해 인증서를 받는다.
-CA 개인키나 인증서 검증 우회, 모든 요청 무조건 자동 서명은 제공하지 않는다.
-Agent 인증서 승인 API에 필요한 권한/Proxy 연동은 실제 설치에서 검증한다.
-
-그 후 puppet agent --test --detailed-exitcodes의 0/2와 최신 Foreman Report를 확인하고 정기 실행을 활성화한다.
-Foreman API용 PAT는 Agent mTLS를 대신하지 않으며 [등록 인증 설계](../docs/architecture/LOOKUP_AND_REGISTRATION.md)를 따른다.
+기본은 config/agent.json을 읽는 plan이다. 각각 --apply로 설치/설정하며 다른 입력이면 --config로 지정한다.
+계획부터 manifest·모든 파일 해시를 검사한다. apply는 실제 OS/CPU, 패키지 metadata의 arch·Agent 버전도 확인한다.
+RPM은 공개키 지문·모든 RPM 서명도 검사하고 dnf/yum --disablerepo=* 및 localpkg_gpgcheck=1로 설치한다.
+DEB는 해시로 승인한 반입 파일만 전달하고 외부 APT source를 비우며 --no-download로 설치한다. 개별 DEB GPG 서명을 검사한다고 주장하지 않는다.
+OS 의존성 RPM의 승인 키는 사전에 준비하고, 누락 의존성이 있으면 실패를 우회하지 말고 번들을 보충한다.
+단일 번들에 Agent 버전은 하나만 둔다. SHA256SUMS는 모든 설치 패키지를 파일명만으로 정확히 한 번씩 나열한다.
+config는 puppet.conf를 작성하고 인증서 bootstrap 명령을 안내한다. 자동 CSR 승인·정기 실행 활성화는 하지 않는다.
+내장 CA 지문 검증·CSR 승인·첫 적용·Foreman Report·두 번째 무변경 성공을 확인한 뒤 정기 실행을 활성화한다.
+패키지 설치 스크립트 자체의 동작/서비스 시작 여부도 테스트 노드에서 확인한다.
 
 ## 중앙 파라미터와 이전 구성
 
-Agent 입력의 deploy_env/team/dr_site/tls는 거부한다. 분류 파라미터는 Foreman에서 관리하고
-등록 자동화는 user-data/register.sh 함수가 API payload를 생성한다. 별도 foreman-host.json 입력은 사용하지 않는다.
-기존 Facts 파일은 자동 삭제하지 않는다. 중앙 파라미터/ENC 준비 후 옛 분류 키만 제거하고 다른 Facts는 보존한다.
-기존 외부 CA나 Agent SSL 자료도 자동으로 삭제·재발급하지 않는다. [이전 기준](../docs/architecture/LOOKUP_AND_REGISTRATION.md)과
-[장애 대응](../docs/operations/FAILURE_RUNBOOK.md)의 CA 신원·상태 보존을 따른다.
+Role·팀·환경은 Foreman 중앙에서 관리한다. agent 입력의 deploy_env/team/dr_site/tls로 덮어쓰지 않는다.
+이전 Facts·Agent 신원·외부 PKI 자료는 자동 삭제하지 않으며 [등록 설계](../docs/architecture/LOOKUP_AND_REGISTRATION.md)를 따른다.
 
 ## user-data 최초 Foreman 등록
 
-[user-data 등록 함수](../docs/installation/USER_DATA_REGISTRATION.md)는 설치 실행기와 별도로 사용한다.
-Shell은 `bootstrap/user-data/register.sh`를 source한 뒤 접속·노드·분류 값을 인자로 전달해 `foreman_register`를 호출한다. PAYLOAD는 함수 안에서 생성한다.
-Go는 접속·노드·분류 값을 Config에 채워 `RegisterForeman(ctx, cfg)`를 호출한다. 두 구현은 POST를 한 번만 보낸다.
-입력 파일·plan/apply·Agent 설치는 등록 함수의 실행 조건이 아니다.
-[전체 변수/호출 예시](user-data/register-call.sh)를 기존 user-data에 통합한다.
+[등록 함수 안내](../docs/installation/USER_DATA_REGISTRATION.md)를 따른다. user-data/register.sh 및 go 구현이 API payload를 만든다.
+user-data/register-call.sh는 호출 방식이다. 설치와 API 등록·Agent 인증서 등록은 각각 별도 단계다.
 
 ## 검증과 한계
 
-```sh
-bundle exec ruby tests/bootstrap_test.rb
-bash tests/registration_test.sh
-```
-
-테스트는 repo/install 계획에 Bash+jq, config 계획에 Ruby만 사용한다. 11개 wrapper, 7개 OS×2개 CPU,
-AL2 예외·전체 버전 pin·미정 값·CA/manual approval 정책·신뢰 지문·기존 비밀값/INI 보존·시간 제한을 검증한다.
-실제 키 다운로드·패키지 설치·CA 생성·인증서 등록·서비스·TLS·Foreman/OpenVox 9 통합은 실행하지 않는다.
-
-APT는 --no-remove와 임시 policy-rc.d로 postinst 시작을 억제한다. 기존 policy-rc.d는 덮어쓰지 않는다.
-RPM scriptlet은 공급 패키지 정책에 따르므로 최초 등록 전에 서비스 상태를 확인한다.
-기존 *-bootstrap.list가 있으면 .sources와의 중복을 검토·이전하기 전 저장소 적용을 차단한다.
-파일 단위 원자 교체를 사용하지만 전체 설치 rollback이나 운영 중 무중단 업그레이드를 보장하지 않는다.
-
-근거: [Foreman Installer](https://theforeman.org/manuals/5.0/index.html),
-[OpenVox CA 초기화 예](https://theforeman.github.io/foreman-infra/bootstrap/),
-[OpenVox Agent SSL bootstrap](https://docs.openvoxproject.org/openvox/9.x/man/ssl.html).
-
-1단계부터 foreman_service_fqdn을 서버 입력 JSON에 지정하고 backend 인증서 SAN에도 포함한다.
-동일 NLB의 7443 TCP Target Group은 client IP preservation을 끄고 동일 VM으로 돌아오는 경로를 검증한다.
-7443는 NLB 전용 포트이며 서버의 별도 listener가 아니다.
-
-웹 TG를 HTTP 80으로 전환하기 전 [HTTP offload 필수 확인](../docs/installation/NLB_CONFIGURATION.md#foreman-http-backend-적용-전-필수-확인)을 완료한다. 현재 configure는 프록시 헤더 설정을 자동 적용하지 않는다.
-
-Rocky 9 x86_64 설치 입력은 [server.json](config/server.json)이다. 필수 저장소·키·핀을 채우기 전에는 적용이 차단된다. RPM 저장소·DB 패키지·기존 실행기 전환 사항은 [설치 준비](../docs/installation/DEV_SERVER_INSTALL.md#rocky-9-x86_64-전환-입력)를 따른다.
+설치 계획 테스트는 실제 제품·의존성·서비스·네트워크 통합 테스트가 아니다. 테스트 Agent 한 대에서 먼저 확인한다.
+실제 AWS 적용·RDS 이전·HA·업데이트 자동화는 완료되지 않았다.
 
 ## Rocky 9 x86_64와 반입 RPM 저장소
 
-관리 서버 repo/install/config/ca-init과 preflight는 Rocky 9 x86_64를 허용한다. 제품 패키지의 실제 제공·통합 설치는 아직 검증 전이다.
-Python은 추가하지 않는다. repo/install은 Bash+jq·curl(온라인 키 사용 시)·GPG·RPM·DNF를, config는 OpenVox에 포함된 Ruby를 사용한다.
-
-명령·입력 작성 순서는 [설치 시작 안내](README.md)를 따른다.
-
-Rocky 입력의 기본 `repositories.mode`는 `existing`이다.
-
-| 입력 | 의미 |
-| --- | --- |
-| repositories.enabled_ids | 이미 등록된 승인 OS·반입 제품 repo ID 목록. 빈 목록·와일드카드 금지 |
-| repository_key_files.foreman/openvox | 반입한 GPG 공개키 절대 경로 |
-| repository_keys.foreman/openvox | 별도 확인한 공개키의 40자리 주 지문 |
-| package_versions | 각 패키지의 정확한 VERSION-RELEASE. PostgreSQL은 16.x |
-
-existing repo 단계는 키 지문 검증·RPM 키 등록만 하고 기존 repo 파일을 덮어쓰지 않는다.
-install 단계는 `--disablerepo=*` 후 지정 ID만 활성화하고 각 repo의 gpgcheck를 강제한다.
-사내 repo의 baseurl·gpgkey는 미리 올바르게 구성해야 한다. 다른 공급자의 키가 필요한 OS 의존성은
-사내 승인 절차로 신뢰 키를 사전 배치한다. 서명 누락이나 키 불일치는 우회하지 않는다.
-foreman-installer의 추가 의존성 설치에는 이 DNF 명령줄 허용 목록이 자동 승계되지 않으므로,
-실제 폐쇄망 구성 시 installer가 볼 수 있는 활성 저장소도 승인 저장소로 제한하고 망 차단 테스트한다.
-
-직접 repo 파일을 생성하려면 `repositories.mode=managed`를 사용한다. Foreman RPM은
-`repositories.foreman.baseurl`과 `plugins_baseurl`에 검증한 공식/사내 HTTPS 또는 file:/// URL을 지정한다.
-온라인 키는 `repositories.foreman.key_url`(HTTPS), 반입 키는 `repository_key_files.foreman`으로 지정한다.
-둘 다 있으면 로컬 키를 우선한다. OpenVox managed mode는 기존 공식 EL9 URL을 사용하므로 폐쇄망에서는 existing 모드를 권장한다.
-
-Rocky는 `config/packages/foreman-rpm.json`을 사용한다. PostgreSQL 16 AppStream 선택·module 충돌은
-관리자가 사전 검토하며 스크립트가 module 전환이나 DB 재초기화를 자동 실행하지 않는다.
-정확한 RPM 이름·지원 버전·x86_64 제공은 사내/공식 repoquery로 확인한 뒤 핀을 채운다.
+관리 서버 RPM·GPG 키·정확한 버전은 설치 시작 안내의 표와 config/server.json으로 관리한다.
+PostgreSQL16 AppStream/module 충돌은 사전에 검토한다. installer가 볼 활성 repo도 승인된 내부/반입 저장소로 제한한다.
+외부 제품 repo 템플릿과 managed mode는 제거했다. 받은 release RPM을 등록해 외부 다운로드로 전환하지 않는다.
 
 ## Java와 런타임 관리
 

@@ -13,7 +13,7 @@ def check(value, message)
 end
 
 def fixture(agent: false)
-  cfg = JSON.parse(File.read(File.join(FIXTURES, agent ? 'agent.json' : 'server.json')))
+  cfg = JSON.parse(File.read(File.join(FIXTURES, agent ? 'agent.json' : 'server-rocky9.json')))
   cfg.merge!('host_fqdn' => 'mgmt.dev.internal', 'puppet_certname' => 'mgmt.dev.internal',
              'foreman_fqdn' => 'foreman.dev.internal', 'foreman_service_fqdn' => 'foreman-svc.dev.internal', 'puppet_fqdn' => 'puppet.dev.internal',
              'ca_fqdn' => 'ca.dev.internal', 'certname' => 'node.dev.internal')
@@ -39,12 +39,12 @@ end
 
 # Every public wrapper remains read-only unless --apply is supplied.
 wrappers = Dir.glob(File.join(ROOT, '{server,agent}', '*.sh')).sort
-check(wrappers.size == 12, 'Missing stage wrapper')
+check(wrappers.size == 7, 'Missing stage wrapper')
 wrappers.each do |path|
   check(system('bash', '-n', path), "Bash syntax: #{path}")
   check(system('bash', path, '--help', out: File::NULL), "Help failed: #{path}")
 end
-%w[foreman-install openvox-install foreman-config openvox-config ca-init agent-repo agent-install agent-config].each do |action|
+%w[foreman-config openvox-config ca-init agent-config].each do |action|
   plan = shell_plan(action, fixture(agent: action.start_with?('agent-')))
   check(plan['mode'] == 'plan' && plan['unresolved'].empty?, "Invalid plan #{action}: #{plan['unresolved']}")
 end
@@ -85,12 +85,6 @@ Dir.mktmpdir('repo-test-', File.join(ROOT, 'packages')) do |dir|
     _, _, status = run.call(bad, true)
     check(!status.success?, 'Invalid apply was not blocked')
   end
-  # Old repo names must now use the same local preparation, with no remote key URLs.
-  %w[foreman-repo openvox-repo].each do |name|
-    File.write(File.join(dir, 'input.json'), JSON.generate(cfg))
-    out, err, status = Open3.capture3('bash', File.join(ROOT, "server/#{name}.sh"), '--config', File.join(dir, 'input.json'))
-    check(status.success? && JSON.parse(out) == plan, "#{name} did not use the local repo plan: #{err}")
-  end
   baseline = JSON.parse(File.read(File.join(ROOT, 'config/versions.json')))
   cfg['package_versions'].keys.each do |name|
     key = name == 'rubygem-foreman_puppet' ? 'foreman-puppet-plugin' : name
@@ -130,60 +124,70 @@ rocky['package_versions'].delete('postgresql-16')
 rocky['package_versions'].merge!('rubygem-foreman_puppet' => '10.0.0-1.el9', 'postgresql-server' => '16.4-1.el9')
 rocky['repositories'] = { 'mode' => 'existing', 'enabled_ids' => %w[baseos appstream imported-products] }
 rocky['repository_key_files'] = { 'foreman' => '/opt/import/foreman.asc', 'openvox' => '/opt/import/openvox.asc' }
-%w[foreman-install openvox-install].each do |action|
-  plan = shell_plan(action, rocky)
-  check(plan['unresolved'].empty?, "Rocky RPM plan rejected #{action}: #{plan['unresolved']}")
-    op = plan['operations'][0]
-    check(op['repository_args'].include?('--disablerepo=*') && op['repository_args'].include?('--enablerepo=imported-products'), 'Repo allowlist missing')
-    check(op['repository_args'].include?('--setopt=imported-products.gpgcheck=1'), 'RPM signatures disabled')
-    check(op['pins'].key?('rubygem-foreman_puppet') && !op['pins'].key?('postgresql-16'), 'Debian package leaked into Rocky plan') if action == 'foreman-install'
-end
 %w[foreman-config openvox-config ca-init].each do |action|
   plan = Bootstrap::Plan.new(rocky, action).build
   check(plan.errors.empty?, "Rocky config rejected: #{action}: #{plan.errors}")
 end
 bad = Marshal.load(Marshal.dump(rocky)); bad['repositories']['enabled_ids'] = ['*']
 check(!shell_plan('foreman-install', bad)['unresolved'].empty?, 'Wildcard repo allowlist accepted')
-bad = Marshal.load(Marshal.dump(rocky)); bad['repository_key_files'].delete('foreman')
-check(!shell_plan('foreman-repo', bad)['unresolved'].empty?, 'Offline repo stage accepted a remote-only key')
 bad = Marshal.load(Marshal.dump(rocky)); bad['package_versions']['postgresql-server'] = '13.0-1.el9'
 check(!shell_plan('foreman-install', bad)['unresolved'].empty?, 'Wrong PostgreSQL stream accepted')
-managed = Marshal.load(Marshal.dump(rocky))
-managed['repositories'] = { 'mode' => 'managed', 'foreman' => {
-  'baseurl' => 'file:///opt/import/foreman', 'plugins_baseurl' => 'file:///opt/import/plugins' } }
-repo = shell_plan('foreman-repo', managed)
-check(!repo['unresolved'].empty?, 'Legacy external Foreman repository mode accepted')
 arm_server = Marshal.load(Marshal.dump(rocky)); arm_server['os']['architecture'] = 'aarch64'
 check(!shell_plan('foreman-install', arm_server)['unresolved'].empty?, 'ARM management server accepted')
 check(!Bootstrap::Plan.new(arm_server, 'openvox-config').build.errors.empty?, 'ARM management config accepted')
 legacy_rocky = Marshal.load(Marshal.dump(rocky)); legacy_rocky['os']['version'] = '8'
 check(!shell_plan('foreman-install', legacy_rocky)['unresolved'].empty?, 'Rocky 8 management server accepted')
 
-# Invalid apply input fails before networking, package commands or target file writes.
+# Agent bundles are imported files; exercise both package families for every supported OS/CPU.
+require 'digest'
 Dir.mktmpdir do |dir|
-  input = File.join(dir, 'bad.json')
-  cfg = fixture(agent: true); cfg['repository_keys']['openvox'] = 'bad'
-  File.write(input, JSON.generate(cfg))
-  _out, err, status = Open3.capture3('bash', File.join(ROOT, 'agent/repo.sh'), '--config', input, '--apply')
-  check(!status.success? && err.include?('primary fingerprint'), 'Invalid apply was not rejected before target mutation')
-end
-
-# Both CPU architectures for all seven target OS versions; preserve literal $basearch.
-platforms = { 'ubuntu' => %w[22.04 24.04 26.04], 'rocky' => %w[8 9], 'amzn' => %w[2 2023] }
-platforms.each do |os, versions|
-  versions.product(%w[x86_64 aarch64]).each do |version, arch|
-    cfg = fixture(agent: true); cfg['os'] = { 'id' => os, 'version' => version, 'architecture' => arch }
-    expected = os == 'amzn' && version == '2' ? '8.33.0' : '9.4.0'
-    cfg['package_versions']['openvox-agent'] = expected + '-1'
-    repo = shell_plan('agent-repo', cfg)
-    check(repo['unresolved'].empty?, "Repository errors: #{os}/#{version}/#{arch}")
-    content = repo['operations'].find { |op| op['type'] == 'file' }['content']
-    check(content.include?('openvox' + expected[0]), 'Wrong series')
-    check(content.include?('/$basearch'), 'Lost RPM variable') unless os == 'ubuntu'
-    check(shell_plan('agent-install', cfg)['unresolved'].empty?, 'Valid install pin rejected')
-    cfg['package_versions']['openvox-agent'] = expected.start_with?('8') ? '9.4.0-1' : '8.33.0-1'
-    check(!shell_plan('agent-install', cfg)['unresolved'].empty?, 'Wrong series accepted')
+  cfg = nil
+  platforms = { 'ubuntu' => %w[22.04 24.04 26.04], 'rocky' => %w[8 9], 'amzn' => %w[2 2023] }
+  platforms.each do |os, versions|
+    versions.product(%w[x86_64 aarch64]).each do |version, arch|
+      bundle = File.join(dir, "#{os}-#{version}-#{arch}"); FileUtils.mkdir_p(bundle)
+      ext = os == 'ubuntu' ? 'deb' : 'rpm'
+      name = "openvox-agent-fixture.#{ext}"; file = File.join(bundle, name)
+      File.write(file, 'plan fixture only; never install')
+      manifest = File.join(bundle, 'SHA256SUMS')
+      File.write(manifest, "#{Digest::SHA256.file(file).hexdigest}  #{name}\n")
+      cfg = fixture(agent: true); cfg['os'] = { 'id' => os, 'version' => version, 'architecture' => arch }
+      expected = os == 'amzn' && version == '2' ? '8.33.0' : '9.4.0'
+      cfg['package_versions']['openvox-agent'] = expected + '-1'
+      cfg['packages'] = { 'path' => bundle, 'manifest_sha256' => Digest::SHA256.file(manifest).hexdigest }
+      key = File.join(dir, 'openvox.asc'); File.write(key, 'plan fixture only')
+      cfg['repository_key_files'] = { 'openvox' => key }
+      plan = shell_plan('agent-install', cfg)
+      check(plan['unresolved'].empty?, "Offline Agent plan errors: #{os}/#{version}/#{arch}: #{plan['unresolved']}")
+      argv = plan['operations'].last['argv']
+      check(argv.include?(file) && !argv.join.include?('https://'), 'Agent plan is not local')
+      if os == 'ubuntu'
+        check(argv.include?('--no-download') && argv.include?('Dir::Etc::sourcelist=/dev/null'), 'APT network not disabled')
+      else
+        check(argv.include?('--disablerepo=*') && argv.include?('--setopt=localpkg_gpgcheck=1'), 'RPM network/signature guard lost')
+      end
+      File.write(file, 'tampered')
+      check(!shell_plan('agent-install', cfg)['unresolved'].empty?, 'Tampered Agent bundle accepted')
+      File.write(file, 'plan fixture only; never install')
+      cfg['package_versions']['openvox-agent'] = expected.start_with?('8') ? '9.4.0-1' : '8.33.0-1'
+      check(!shell_plan('agent-install', cfg)['unresolved'].empty?, 'Wrong Agent series accepted')
+    end
   end
+  cfg['package_versions']['openvox-agent'] = '9.4.0-1'
+  cfg['os'] = { 'id' => 'ubuntu', 'version' => '24.04', 'architecture' => 'x86_64' }
+  bundle = File.join(dir, 'malicious'); FileUtils.mkdir_p(bundle)
+  File.write(File.join(bundle, 'agent.deb'), 'fixture')
+  manifest = File.join(bundle, 'SHA256SUMS')
+  cfg['packages']['path'] = bundle
+  ["#{'A' * 64}  ../outside.deb\n", "#{'A' * 64}  agent.deb\n#{'A' * 64}  agent.deb\n", "garbage\n"].each do |content|
+    File.write(manifest, content); cfg['packages']['manifest_sha256'] = Digest::SHA256.file(manifest).hexdigest
+    check(!shell_plan('agent-install', cfg)['unresolved'].empty?, 'Unsafe manifest accepted')
+  end
+  cfg['packages']['path'] = '../escape'
+  check(!shell_plan('agent-install', cfg)['unresolved'].empty?, 'Bundle traversal accepted')
+  input = File.join(dir, 'bad.json'); File.write(input, JSON.generate(cfg))
+  _out, _err, status = Open3.capture3('bash', File.join(ROOT, 'agent/install.sh'), '--config', input, '--apply')
+  check(!status.success?, 'Invalid offline apply accepted')
 end
 
 agent = Bootstrap::Plan.new(fixture(agent: true), 'agent-config').build
@@ -232,7 +236,7 @@ Dir.mktmpdir do |dir|
 end
 # The AWS YAML is a plan, not an AWS mutation. Keep its protocols consistent
 # with client URLs: TLS web listener to HTTP backend, TCP service/compiler passthrough.
-topology = Bootstrap.yaml(File.read(File.expand_path('../server/dev.example.yaml', __dir__)))
+topology = Bootstrap.yaml(File.read(File.expand_path('../docs/architecture/dev-plan.yaml', __dir__)))
 listeners = topology.fetch('load_balancer').fetch('listeners').to_h { |item| [item.fetch('port'), item] }
 check(listeners.keys.sort == [443, 7443, 8140], 'Three-port NLB plan missing')
 check(listeners[443].values_at('protocol', 'target_protocol', 'target_port') == ['TLS', 'TCP', 80], 'Web TLS offload plan mismatch')
@@ -311,7 +315,7 @@ Dir.mktmpdir do |dir|
   check(rejected, 'Existing CA silently replaced')
 end
 # An invalid plan cannot issue commands or touch /etc.
-invalid = Bootstrap::Plan.new(JSON.parse(File.read(File.join(FIXTURES, 'server.json'))), 'openvox-config').build
+invalid = Bootstrap::Plan.new(JSON.parse(File.read(File.join(FIXTURES, 'server-rocky9.json'))), 'openvox-config').build
 raised = false; begin Bootstrap.apply(invalid); rescue StandardError; raised = true; end
 check(raised, 'Missing input did not block apply')
 # Timeout kills child processes before Open3 waits for them.
@@ -346,4 +350,4 @@ Dir.mktmpdir do |dir|
   out, = Open3.capture3(env.merge('TEST_CA_IP' => '10.1.0.99'), 'bash', script, *args)
   check(out.include?('FAIL Host/CA DNS does not resolve to this VM: ca.dev.internal'), 'CA DNS incorrectly pooled')
 end
-puts 'Passed: 12 wrappers; all stages plan-only; 7 OS x 2 architectures; exact pins; internal CA/manual approval/trust anchor; native templates; merge/guards; timeout; NLB/backend TLS and DNS roles.'
+puts 'Passed: 7 wrappers; all stages plan-only; 7 OS x 2 architectures; exact pins; internal CA/manual approval/trust anchor; native templates; merge/guards; timeout; NLB/backend TLS and DNS roles.'

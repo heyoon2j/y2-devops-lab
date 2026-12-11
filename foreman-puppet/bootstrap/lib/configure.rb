@@ -137,7 +137,7 @@ module Bootstrap
       allowed = { 'ubuntu' => %w[22.04 24.04 26.04], 'rocky' => %w[8 9], 'amzn' => %w[2 2023] }
       errors << 'Unsupported OS/version' unless allowed.fetch(id, []).include?(version)
       errors << 'Unsupported architecture' unless %w[x86_64 aarch64].include?(arch)
-      errors << 'Management server requires Rocky 9 x86_64 or legacy Ubuntu 24.04 x86_64' unless action == 'agent-config' || [%w[ubuntu 24.04 x86_64], %w[rocky 9 x86_64]].include?([id, version, arch])
+      errors << 'Management server requires Rocky 9 x86_64' unless action == 'agent-config' || [id, version, arch] == %w[rocky 9 x86_64]
     end
     def render(name, values)
       result = File.read(File.join(config_root, name)).gsub(/\{\{([a-z][a-z0-9_]*)\}\}/) do
@@ -149,7 +149,7 @@ module Bootstrap
       result
     end
     def packages
-      [get('os.id') == 'rocky' ? 'foreman-rpm.json' : 'foreman.json', 'openvox-server.json'].flat_map { |name| JSON.parse(File.read(File.join(config_root, 'packages', name))) }
+      ['foreman.json', 'openvox-server.json'].flat_map { |name| JSON.parse(File.read(File.join(config_root, 'package-lists', name))) }
     end
     def values
       result = {}
@@ -282,7 +282,7 @@ module Bootstrap
       unless plan.action == 'agent-config'
         raise 'Set actual host FQDN before configure' unless run(['hostname', '-f'], seconds: 10).strip == plan.cfg['host_fqdn']
         plan.packages.each do |package|
-          actual = run(['dpkg-query', '-W', '-f=${Version}', package], seconds: 30).strip
+          actual = run(['rpm', '-q', '--qf', '%{VERSION}-%{RELEASE}', package], seconds: 30).strip
           raise "Install pinned package first: #{package}" unless actual == plan.cfg['package_versions'][package]
         end
       end

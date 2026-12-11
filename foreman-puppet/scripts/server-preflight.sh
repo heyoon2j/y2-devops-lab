@@ -5,7 +5,7 @@ export LC_ALL=C
 usage() {
   cat <<'HELP'
 Usage: bash scripts/server-preflight.sh HOST_FQDN FOREMAN_FQDN PUPPET_FQDN CA_FQDN FOREMAN_SERVICE_FQDN
-Checks Rocky 9 x86_64 (or legacy Ubuntu 24.04 amd64): HOST/CA resolve locally, FOREMAN/PUPPET/SERVICE via NLB.
+Checks Rocky 9 x86_64: HOST/CA resolve locally, FOREMAN/PUPPET/SERVICE via NLB.
 Reads OS/resources/DNS/listening ports only; does not install or change anything.
 Exit 0: checks passed (review WARN/manual items); 1: failed check; 2: invalid input.
 HELP
@@ -29,10 +29,10 @@ warn() { printf 'WARN %s\n' "$*"; }
 pass() { printf 'PASS %s\n' "$*"; }
 # os-release is the OS-provided shell-compatible metadata file.
 source /etc/os-release
-if [[ ${ID:-}/${VERSION_ID%%.*}/$(uname -m) == rocky/9/x86_64 || ${ID:-}/${VERSION_ID:-}/$(uname -m) == ubuntu/24.04/x86_64 ]]; then
+if [[ ${ID:-}/${VERSION_ID%%.*}/$(uname -m) == rocky/9/x86_64 ]]; then
   pass "Supported platform: $ID $VERSION_ID $(uname -m)"
 else
-  fail "Expected Rocky 9 x86_64 or Ubuntu 24.04 x86_64; found ${ID:-unknown} ${VERSION_ID:-unknown} $(uname -m)"
+  fail "Expected Rocky 9 x86_64; found ${ID:-unknown} ${VERSION_ID:-unknown} $(uname -m)"
 fi
 cpus=$(nproc)
 mem_kib=$(awk '/^MemTotal:/ {print $2}' /proc/meminfo)

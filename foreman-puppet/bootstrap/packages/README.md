@@ -2,6 +2,7 @@
 
 ```text
 packages/
+├── agent/        # 대상 OS·CPU별 Agent RPM/DEB·의존성·SHA256SUMS
 ├── rpm/          # 제품·Java·의존성 RPM + repodata/
 ├── keys/         # 패키지 검증용 GPG 공개키
 └── manifests/    # 버전·출처·공개키 지문·SHA256 기록

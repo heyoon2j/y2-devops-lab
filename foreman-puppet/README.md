@@ -27,7 +27,6 @@ foreman-puppet/
 ├── site-modules/    # Agent가 적용할 Role·Profile 코드
 ├── data/            # CSP·환경별 설정값
 ├── docs/            # 설명·구축·정책·운영 문서
-├── server/          # 서버·NLB·DB 구성 계획
 ├── scripts/         # 서버 정보 수집·설치 전 점검
 └── tests/           # 코드·설치 계획 검증
 ```
@@ -37,3 +36,5 @@ foreman-puppet/
 파일별 역할은 [디렉터리 안내](docs/DIRECTORY_GUIDE.md)에 설명했다.
 
 [분류표·예제·후속 TODO](docs/architecture/PROJECT_REFERENCE.md)는 필요할 때 참고한다.
+
+관리 서버는 bootstrap/server/의 5단계, Agent는 bootstrap/agent/의 설치·설정 2단계를 사용한다. 외부 저장소 등록 템플릿은 없으며 받은 RPM/DEB로 설치한다. 구성 계획 YAML은 docs/architecture/dev-plan.yaml에 둔다.

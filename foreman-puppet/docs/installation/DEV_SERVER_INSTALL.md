@@ -18,7 +18,7 @@
 
 ## 입력 파일과 사전 점검
 
-[dev.example.yaml](../../server/dev.example.yaml)은 계획값이며 installer가 읽는 JSON이 아니다.
+[dev.example.yaml](../architecture/dev-plan.yaml)은 계획값이며 installer가 읽는 JSON이 아니다.
 실제 입력은 [server.json](../../bootstrap/config/server.json)을 직접 편집한다.
 
 [server-preflight.sh](../../scripts/server-preflight.sh)는 읽기 전용 OS·사양·DNS·포트 점검이다.
@@ -39,5 +39,5 @@ CA 발급·서명과 테스트 Agent 실제 적용이다. RDS/Server2 적용 자
 
 ## Rocky 9 x86_64 전환 입력
 
-기존 Ubuntu 예제와 Rocky RPM 목록을 혼용하지 않는다. Rocky는 foreman-rpm.json, AppStream postgresql-server 16.x 기준이다.
+관리 서버는 Rocky 9 x86_64와 AppStream postgresql-server 16.x 기준이며 Ubuntu 관리 서버용 입력은 제거했다.
 module reset/enable이나 기존 DB 초기화를 자동 수행하지 않는다. 입력과 local repo 구성은 시작 안내에서 확인한다.

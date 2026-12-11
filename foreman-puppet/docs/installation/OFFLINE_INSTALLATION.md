@@ -38,7 +38,7 @@ RPM 목록에는 내부 패키지명이 포함될 수 있으므로 보고서는 
 
 확인되지 않은 패키지에 다른 EL 메이저 버전 RPM이나 aarch64 RPM을 대체 사용하지 않는다. 패키지가 없으면 다운로드로 해결되지 않는다.
 이 경우 관리 서버 OS/CPU 또는 제품 버전 변경을 결정하고 나서 설치 코드를 수정한다.
-`foreman.json`은 Ubuntu용이다. Rocky RPM 목록은 `bootstrap/config/packages/foreman-rpm.json`이며 실제 x86_64 제공·revision을 확인한다.
+관리 서버 패키지 목록은 `bootstrap/config/package-lists/foreman.json`이며 Rocky 9 x86_64용이다. 실제 제공·revision을 확인한다.
 
 ## 3. 외부 다운로드 환경에서 번들 생성
 

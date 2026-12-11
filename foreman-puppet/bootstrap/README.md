@@ -170,10 +170,9 @@ bash bootstrap/server/repo.sh --apply
 이 단계는 다운로드·createrepo_c·제품 설치를 하지 않는다. 잘못된 의존성/OS 버전까지 보증하지 않으므로 설치 트랜잭션 검토가 필요하다.
 OS/Java RPM은 승인된 OS 키도 RPM 키 DB에 준비해야 한다. 별도 서명자가 있으면 승인된 키를 먼저 검증·등록한다.
 
-기존 foreman-repo.sh/openvox-repo.sh도 이제 repo.sh로 연결된다. 둘 다 실행할 필요 없이 repo.sh 한 번만 사용한다.
-미사용 Foreman 저장소 템플릿과 config/repos 디렉터리는 제거했다. Agent 저장소 템플릿은 config/agent/repos에만 둔다.
-관리 서버 install 명령은 Rocky 9 x86_64·existing 모드·반입 저장소 metadata를 요구하며 제품 저장소 주소를 file://로 고정한다.
-enabled_ids에 별도로 넣은 OS/DB 저장소는 승인된 내부 저장소인지 확인한다.
+관리 서버는 server/의 repo.sh·openvox-install.sh·foreman-install.sh·ca-init.sh·configure.sh만 사용한다.
+중복 실행 이름과 외부 저장소 템플릿은 제거했다. Agent는 반입 파일을 직접 설치하며 [Agent 상세](REFERENCE.md#agent-설치인증서-등록)를 따른다.
+제품 저장소는 file://로 고정하며 enabled_ids의 추가 OS/DB repo는 승인된 내부 저장소인지 확인한다.
 
 Java는 승인된 활성 저장소만 남긴 상태에서 아래 조회·트랜잭션 검토를 수행한다. 아직 설치하지 않는 명령이다.
 
@@ -224,7 +223,7 @@ bash bootstrap/server/configure.sh
 
 최초 CA 초기화 시 puppetserver는 중지 상태여야 한다. 기존 CA가 있으면 재생성하지 않는다.
 생성된 CA 전체 상태를 즉시 일관성 있게 백업하고 지문을 기록한다. 불완전한 상태는 초기화로 덮지 않고 복구한다.
-configure는 Foreman/OpenVox/Proxy native answers를 함께 적용한다. foreman-config/openvox-config를 별도로 반복할 필요가 없다.
+configure는 Foreman/OpenVox/Proxy native answers를 함께 적용한다.
 installer 재실행 뒤에도 JAVA_BIN이 유지되는지 확인한다. 현재 실행기는 최초 Server1·로컬 DB 범위다.
 
 ## 9. 설치 완료 확인과 운영 전환

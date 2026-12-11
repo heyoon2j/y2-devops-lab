@@ -1,7 +1,7 @@
 # NLB · Target Group 설정
 
 개발·운영에 각각 internal NLB를 생성한다. 아래는 AWS 콘솔/구현에 사용할 계획이며 AWS 리소스 생성 코드는 아니다.
-현재 값은 [계획 YAML](../../server/dev.example.yaml)에 기록한다. 1단계에는 모든 TG에 Server1만 등록하고,
+현재 값은 [계획 YAML](../architecture/dev-plan.yaml)에 기록한다. 1단계에는 모든 TG에 Server1만 등록하고,
 RDS 전환 후 3단계에 Server2를 추가한다. CA는 단일 활성 서버를 유지한다.
 
 ## Listener와 Target Group

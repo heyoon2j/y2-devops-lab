@@ -67,7 +67,7 @@ Proxy Protocol v2는 활성화하지 않는다. NLB가 이 TCP 경로의 TLS를 
 - OpenVox 내장 CA·Agent certname/SAN·autosign=false·지문·CRL·백업은 별도로 유지한다.
 
 서버 JSON에는 foreman_service_fqdn을 추가해야 한다. 미정/누락은 적용을 차단한다.
-NLB listener·TG 속성·ACM ARN·health 입력은 server/dev.example.yaml의 **계획값**이며 AWS 적용 코드는 아니다.
+NLB listener·TG 속성·ACM ARN·health 입력은 docs/architecture/dev-plan.yaml의 **계획값**이며 AWS 적용 코드는 아니다.
 
 ## Health check와 장애 전환의 조건
 

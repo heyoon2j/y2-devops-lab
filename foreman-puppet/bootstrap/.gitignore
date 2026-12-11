@@ -9,3 +9,6 @@ __pycache__/
 !/packages/rpm/README.md
 !/packages/keys/README.md
 !/packages/manifests/README.md
+
+/packages/agent/*
+!/packages/agent/README.md

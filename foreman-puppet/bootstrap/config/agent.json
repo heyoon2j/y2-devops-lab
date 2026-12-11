@@ -14,5 +14,12 @@
   "package_versions": {
     "openvox-agent": null
   },
-  "puppet_ca_fingerprint": null
+  "puppet_ca_fingerprint": null,
+  "packages": {
+    "path": "packages/agent/ubuntu-24.04-x86_64",
+    "manifest_sha256": null
+  },
+  "repository_key_files": {
+    "openvox": "packages/keys/openvox.asc"
+  }
 }
