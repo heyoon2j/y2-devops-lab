@@ -1,7 +1,7 @@
 {
   "os": {
-    "id": "amzn",
-    "version": "2",
+    "id": "ubuntu",
+    "version": "24.04",
     "architecture": "x86_64"
   },
   "puppet_fqdn": null,

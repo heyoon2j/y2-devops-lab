@@ -1,8 +1,6 @@
 __pycache__/
 *.pyc
-# Actual installation inputs and imported packages stay out of Git.
-/config/server.json
-/config/agent.json
+# Imported packages stay out of Git.
 /packages/rpm/*
 /packages/keys/*
 /packages/manifests/*

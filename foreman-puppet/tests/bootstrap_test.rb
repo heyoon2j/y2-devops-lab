@@ -7,12 +7,13 @@ require 'rbconfig'
 require_relative '../bootstrap/lib/configure'
 
 ROOT = File.expand_path('../bootstrap', __dir__)
+FIXTURES = File.expand_path('fixtures/bootstrap', __dir__)
 def check(value, message)
   raise message unless value
 end
 
 def fixture(agent: false)
-  cfg = JSON.parse(File.read(File.join(ROOT, 'examples', agent ? 'agent.json' : 'server.json')))
+  cfg = JSON.parse(File.read(File.join(FIXTURES, agent ? 'agent.json' : 'server.json')))
   cfg.merge!('host_fqdn' => 'mgmt.dev.internal', 'puppet_certname' => 'mgmt.dev.internal',
              'foreman_fqdn' => 'foreman.dev.internal', 'foreman_service_fqdn' => 'foreman-svc.dev.internal', 'puppet_fqdn' => 'puppet.dev.internal',
              'ca_fqdn' => 'ca.dev.internal', 'certname' => 'node.dev.internal')
@@ -55,7 +56,7 @@ Dir.mktmpdir('repo-test-', File.join(ROOT, 'packages')) do |dir|
   File.write(File.join(repo, 'repodata/repomd.xml'), 'plan fixture only')
   File.write(File.join(repo, 'example.rpm'), 'plan fixture only; not a real RPM')
   %w[foreman openvox].each { |name| File.write(File.join(dir, "#{name}.asc"), 'plan fixture only') }
-  cfg = JSON.parse(File.read(File.join(ROOT, 'examples/server-rocky9.json')))
+  cfg = JSON.parse(File.read(File.join(FIXTURES, 'server-rocky9.json')))
   relative = dir.delete_prefix(ROOT + '/')
   cfg['repositories']['local_path'] = "#{relative}/rpms"
   cfg['repository_key_files'] = %w[foreman openvox].to_h { |name| [name, "#{relative}/#{name}.asc"] }
@@ -317,7 +318,7 @@ Dir.mktmpdir do |dir|
   check(rejected, 'Existing CA silently replaced')
 end
 # An invalid plan cannot issue commands or touch /etc.
-invalid = Bootstrap::Plan.new(JSON.parse(File.read(File.join(ROOT, 'examples/server.json'))), 'openvox-config').build
+invalid = Bootstrap::Plan.new(JSON.parse(File.read(File.join(FIXTURES, 'server.json'))), 'openvox-config').build
 raised = false; begin Bootstrap.apply(invalid); rescue StandardError; raised = true; end
 check(raised, 'Missing input did not block apply')
 # Timeout kills child processes before Open3 waits for them.

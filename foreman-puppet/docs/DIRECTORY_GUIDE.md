@@ -11,11 +11,6 @@ foreman-puppet/
 ├── bootstrap/                      # ① 관리 서버·Agent 최초 설치와 등록
 │   ├── README.md                   # 입력 작성과 실행 순서
 │   ├── REFERENCE.md                # 필요할 때 보는 설치 상세 조건
-│   ├── examples/
-│   │   ├── server-rocky9.json      # Rocky 9 x86_64 관리 서버 입력 예제 → 복사해서 수정
-│   │   ├── server.json             # 이전 Ubuntu 관리 서버 예제
-│   │   ├── agent.json              # 대상 Agent 입력 예제
-│   │   └── register.sh             # user-data 등록 함수 호출 예제
 │   ├── server/                     # repo.sh(로컬 RPM 연결) → install → CA → config
 │   ├── packages/                   # README 외에는 Git 제외. 실제 반입 파일
 │   │   ├── rpm/               # 관리 서버 RPM·의존성 + repodata
@@ -24,7 +19,7 @@ foreman-puppet/
 │   ├── agent/                      # 대상 Agent의 repo·install·config 스크립트
 │   ├── user-data/                  # Foreman API 등록 함수: Shell·Go
 │   ├── config/                     # 실행기가 읽는 설정 원본
-│   │   ├── server.json             # 실제 설치 입력 — Git 제외
+│   │   ├── server.json             # 직접 편집하는 관리 서버 입력
 │   │   ├── packages/
 │   │   │   ├── foreman-rpm.json    # Rocky용 Foreman·Proxy·플러그인·DB 목록
 │   │   │   ├── foreman.json        # Ubuntu용 목록
@@ -72,7 +67,7 @@ foreman-puppet/
 
 | 하려는 일 | 먼저 볼 곳 |
 | --- | --- |
-| 지금 Rocky 서버 설치 | `bootstrap/examples/server-rocky9.json`을 복사한 실제 입력 파일 |
+| 지금 Rocky 서버 설치 | `bootstrap/config/server.json` 직접 편집 |
 | 설치할 패키지명 확인 | [설치 패키지 표](../bootstrap/README.md#설치할-패키지) |
 | 설치할 패키지 추가 | `bootstrap/config/packages/`의 해당 목록 + 입력의 정확한 버전 |
 | 설치된 관리 서버의 설정 변경 | `bootstrap/config/server/` 템플릿 |

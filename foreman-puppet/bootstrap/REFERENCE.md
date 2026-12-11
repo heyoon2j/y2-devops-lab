@@ -30,9 +30,8 @@ bootstrap/
 │       # foreman-config.sh와 openvox-config.sh도 같은 전체 구성의 호환 진입점
 ├── agent/repo.sh / install.sh / config.sh
 ├── user-data/                           # cloud-init·직접 API 호출 Bash 함수·독립 Go 구현
-├── examples/                            # 비밀값 없는 입력
 ├── packages/                            # 반입 rpm·keys·manifests (실제 파일 Git 제외)
-│   # 실제 입력은 config/server.json (Git 제외)
+│   # 실제 입력은 config/server.json을 직접 편집
 └── lib/
     ├── local-repo.sh                    # 반입 RPM·키 검증 및 file:// repo 작성
     ├── bootstrap.sh                     # Bash+jq: 저장소·패키지 단계 및 진입점
@@ -57,9 +56,9 @@ Agent는 Ubuntu 22/24/26, Rocky 8/9, AL2023의 x86_64/aarch64에 9.4.0, AL2만 8
 
 ### 입력 파일은 언제 만드는가?
 
-설치 전에 예제를 복사해 실제 값을 채운다. --config는 이미 만든 JSON을 읽는다.
+설치 전에 config/server.json 또는 config/agent.json을 직접 편집한다. --config는 이미 만든 JSON을 읽는다.
 현재 Rocky 관리 서버의 입력·반입 경로·실행 순서는 [설치 시작 안내](README.md)를 따른다.
-server.json은 이전 Ubuntu 예제이고 server-rocky9.json이 현재 Rocky 입력이다.
+config/server.json은 현재 Rocky 9 관리 서버 입력이다. 이전 Ubuntu 입력은 tests/fixtures/bootstrap/server.json에 검증용으로만 보관한다.
 null/빈 값은 해당 단계의 apply를 막는다. 개인키·PAT·비밀번호는 입력 JSON에 넣지 않는다.
 
 ## 개발/운영 Server1의 단계
@@ -90,13 +89,11 @@ CA 자동 갱신은 이번 단계에서 활성화하지 않는다. 기본 유효
 
 ## Agent 설치·인증서 등록
 
-입력 파일은 **Agent를 설치할 대상 서버에서**, 최초 repo 명령 전에 만든다.
-AL2는 agent.json 대신 agent-amzn2.json 예시를 복사한다.
+입력 파일 config/agent.json은 **Agent를 설치할 대상 서버에서**, 최초 repo 명령 전에 편집한다.
+AL2는 config/agent.json의 os를 amzn/2 및 실제 CPU로 바꾸고 Agent 8.33.0의 정확한 패키지 버전을 입력한다.
 
 ```sh
 cd /path/to/y2-devops-lab/foreman-puppet
-mkdir -p bootstrap/local
-cp bootstrap/examples/agent.json bootstrap/config/agent.json
 vi bootstrap/config/agent.json
 ```
 
@@ -129,7 +126,7 @@ Foreman API용 PAT는 Agent mTLS를 대신하지 않으며 [등록 인증 설계
 ## 중앙 파라미터와 이전 구성
 
 Agent 입력의 deploy_env/team/dr_site/tls는 거부한다. 분류 파라미터는 Foreman에서 관리하고
-examples/foreman-host.json은 등록 자동화의 논리 입력이며 현재 실행기의 JSON이나 실제 API 요청 형식은 아니다.
+등록 자동화는 user-data/register.sh 함수가 API payload를 생성한다. 별도 foreman-host.json 입력은 사용하지 않는다.
 기존 Facts 파일은 자동 삭제하지 않는다. 중앙 파라미터/ENC 준비 후 옛 분류 키만 제거하고 다른 Facts는 보존한다.
 기존 외부 CA나 Agent SSL 자료도 자동으로 삭제·재발급하지 않는다. [이전 기준](../docs/architecture/LOOKUP_AND_REGISTRATION.md)과
 [장애 대응](../docs/operations/FAILURE_RUNBOOK.md)의 CA 신원·상태 보존을 따른다.
@@ -140,7 +137,7 @@ examples/foreman-host.json은 등록 자동화의 논리 입력이며 현재 실
 Shell은 `bootstrap/user-data/register.sh`를 source한 뒤 접속·노드·분류 값을 인자로 전달해 `foreman_register`를 호출한다. PAYLOAD는 함수 안에서 생성한다.
 Go는 접속·노드·분류 값을 Config에 채워 `RegisterForeman(ctx, cfg)`를 호출한다. 두 구현은 POST를 한 번만 보낸다.
 입력 파일·plan/apply·Agent 설치는 등록 함수의 실행 조건이 아니다.
-[전체 변수/호출 예시](examples/register.sh)를 기존 user-data에 통합한다.
+[전체 변수/호출 예시](user-data/register-call.sh)를 기존 user-data에 통합한다.
 
 ## 검증과 한계
 
@@ -168,7 +165,7 @@ RPM scriptlet은 공급 패키지 정책에 따르므로 최초 등록 전에 �
 
 웹 TG를 HTTP 80으로 전환하기 전 [HTTP offload 필수 확인](../docs/installation/NLB_CONFIGURATION.md#foreman-http-backend-적용-전-필수-확인)을 완료한다. 현재 configure는 프록시 헤더 설정을 자동 적용하지 않는다.
 
-Rocky 9 x86_64 전환용 입력 초안은 [server-rocky9.json](examples/server-rocky9.json)이다. 필수 저장소·키·핀을 채우기 전에는 적용이 차단된다. RPM 저장소·DB 패키지·기존 실행기 전환 사항은 [설치 준비](../docs/installation/DEV_SERVER_INSTALL.md#rocky-9-x86_64-전환-입력)를 따른다.
+Rocky 9 x86_64 설치 입력은 [server.json](config/server.json)이다. 필수 저장소·키·핀을 채우기 전에는 적용이 차단된다. RPM 저장소·DB 패키지·기존 실행기 전환 사항은 [설치 준비](../docs/installation/DEV_SERVER_INSTALL.md#rocky-9-x86_64-전환-입력)를 따른다.
 
 ## Rocky 9 x86_64와 반입 RPM 저장소
 

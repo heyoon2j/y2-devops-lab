@@ -5,7 +5,7 @@
 
 - [Shell 함수](../../bootstrap/user-data/register.sh): 함수 인자 → jq로 JSON 생성 → curl
 - [Go 함수](../../bootstrap/user-data/go/register.go): Config 입력 → json.Marshal → net/http
-- [전체 Shell 예시](../../bootstrap/examples/register.sh): 변수 설정·PAT 조회·함수 호출
+- [전체 Shell 예시](../../bootstrap/user-data/register-call.sh): 변수 설정·PAT 조회·함수 호출
 
 ## Shell
 

@@ -8,7 +8,7 @@ packages/
 ```
 
 README 외의 실제 반입 파일은 Git에서 제외된다. 설치 입력은 이 폴더가 아니라 `bootstrap/config/server.json`에 작성한다.
-`bootstrap/examples/server-rocky9.json`을 복사한 뒤 실제 주소·버전·키 정보를 채운다. 기존 입력을 덮어쓰지 않는다.
+`bootstrap/config/server.json`에 실제 주소·버전·키 정보를 직접 채운다. 기존 입력을 덮어쓰지 않는다.
 상대 경로는 bootstrap 기준으로 `packages/rpm`, `packages/keys/foreman.asc`, `packages/keys/openvox.asc`를 사용한다.
 프로젝트 전체를 서버로 반입하며 Git clone만으로 RPM/키/실제 입력이 따라오지는 않는다.
 개인키·PAT·비밀번호는 공통 번들에 넣지 않는다. [설치 시작 안내](../README.md)를 따른다.

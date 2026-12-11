@@ -15,7 +15,7 @@ while (($#)); do
   esac
 done
 command -v jq >/dev/null || { echo 'jq is required' >&2; exit 1; }
-[[ -f $input ]] || { echo "Copy examples/server-rocky9.json to $root/config/server.json and fill it first" >&2; exit 1; }
+[[ -f $input ]] || { echo "Prepare $root/config/server.json and fill it first" >&2; exit 1; }
 jq -e 'type == "object"' "$input" >/dev/null
 get() { jq -r "$1 // empty" "$input"; }
 errors=(); operations='[]'

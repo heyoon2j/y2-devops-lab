@@ -40,7 +40,7 @@ Foreman·OpenVox의 정확한 RPM release와 DB patch는 실제 받은 파일/�
 ## 2. 서버에 올릴 파일
 
 반입 파일도 **기존 foreman-puppet/bootstrap 아래**에 넣는다. 별도의 foreman-setup 폴더는 만들지 않는다.
-Git으로 관리하는 설정 원본(config)과 실제 입력(config/server.json)·반입 파일(packages)을 구분한다.
+Git으로 관리하는 설정 원본(config)과 설치 입력(config/server.json)·반입 파일(packages)을 구분한다.
 
 ```text
 foreman-puppet/                         # 전체를 서버의 /opt/foreman-puppet 에 복사
@@ -52,9 +52,8 @@ foreman-puppet/                         # 전체를 서버의 /opt/foreman-puppe
     │   ├── ca-init.sh                 # 최초 CA 구성
     │   └── configure.sh               # 서비스 설정
     ├── config/                        # 설정 원본과 실제 입력
-    │   ├── server.json                # 내가 채울 실제 입력 — Git 제외
+    │   ├── server.json                # 직접 편집하는 설치 입력
     │   └── ...                        # Git으로 관리하는 패키지 목록·템플릿
-    ├── examples/server-rocky9.json     # 실제 입력을 만들 때 복사할 예제
     ├── lib/                           # 실행기 내부 구현
     └── packages/                      # 다운로드한 설치 재료 — README 외 Git 제외
         ├── rpm/                       # 관리 서버 RPM·의존성 + repodata/
@@ -77,9 +76,10 @@ mkdir -p bootstrap/packages/rpm bootstrap/packages/keys bootstrap/packages/manif
 | openvox9-release 같은 release RPM | 외부 repo 등록용. 현재 로컬 저장소 방식에는 필수 아님 |
 
 파일명은 그대로 둔다. 관리 서버에는 Rocky 9 x86_64/noarch용 RPM만 넣고 Java도 RPM으로 준비한다.
-Git clone만으로 실제 입력·packages의 파일이 따라오지는 않는다. 승인된 반입 경로로 별도 복사한다.
+Git에는 빈 입력 양식이 포함되며 받은 RPM·키 등 packages의 실제 파일은 포함되지 않는다. 승인된 반입 경로로 별도 복사한다.
 기존 local 폴더가 있으면 [이전 경로 이동 안내](packages/README.md#기존-local-폴더를-사용했다면)에 따라 파일을 옮기고 입력 경로를 맞춘다.
-기존 입력은 예제로 덮어쓰지 않는다. 등록된 file:// 경로를 바꾸면 로컬 저장소 준비 단계도 다시 실행한다.
+기존 입력은 예제로 덮어쓰지 않는다. 입력 JSON에는 비밀번호·PAT·개인키 내용을 넣지 않는다. 운영 환경별 수정본은 별도 보관하고 업데이트 전에 기존 입력을 백업한다.
+등록된 file:// 경로를 바꾸면 로컬 저장소 준비 단계도 다시 실행한다.
 
 서버에서는 프로젝트 전체가 /opt/foreman-puppet에 있게 한다. server/*.sh만 떼어 복사하지 않는다.
 
@@ -89,7 +89,7 @@ ls bootstrap/server/repo.sh
 ls bootstrap/packages/rpm/*.rpm
 ```
 
-실제 입력은 아래 5번에서 bootstrap/config/server.json으로 만든다.
+실제 입력은 아래 5번에서 bootstrap/config/server.json을 직접 편집한다.
 내부 HTTPS용 CA 인증서·서버 인증서·개인키는 config 단계 전에 별도 보안 경로에 준비한다.
 GPG 키는 패키지 검증용이고 이 서비스 인증서와 다르다. 개인키·PAT·비밀번호는 공통 번들이나 Git에 넣지 않는다.
 Agent↔OpenVox 내장 CA와 NLB ACM도 별개다. `tls.*`에는 내부 Foreman 서비스용 파일 경로를 넣는다.
@@ -128,11 +128,11 @@ installer 내부 추가 설치에는 bootstrap의 DNF 인자가 전달되지 않
 ## 5. 입력 작성
 
 ```sh
-cp -i bootstrap/examples/server-rocky9.json bootstrap/config/server.json
 chmod 600 bootstrap/config/server.json
 ```
 
-**명령 실행 전에** 복사한 JSON을 편집한다. --config는 이 파일을 읽는 옵션이며 파일을 생성하지 않는다.
+**명령 실행 전에** bootstrap/config/server.json을 직접 편집한다. 복사 단계는 없다.
+이 JSON은 설치 스크립트가 읽는 입력 파일이며 템플릿이 아니다. config/server/*.tmpl은 입력값으로 실제 서비스 설정을 만드는 템플릿이다. --config는 이 파일을 읽는 옵션이며 파일을 생성하지 않는다.
 
 | 입력 | 채울 값 |
 | --- | --- |

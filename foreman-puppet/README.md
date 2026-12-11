@@ -32,7 +32,7 @@ foreman-puppet/
 └── tests/           # 코드·설치 계획 검증
 ```
 
-설치 입력은 `bootstrap/examples/server-rocky9.json`을 복사해서 수정한다.
+설치 입력은 `bootstrap/config/server.json`을 직접 수정한다.
 지속 관리할 설정값은 `data/`, 적용 기능은 `site-modules/`에서 관리한다.
 파일별 역할은 [디렉터리 안내](docs/DIRECTORY_GUIDE.md)에 설명했다.
 
