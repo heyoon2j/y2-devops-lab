@@ -22,7 +22,8 @@ bootstrap/
 │   ├── packages/                        # 설치할 패키지 목록
 │   └── versions.json                    # upstream 기준 버전
 ├── server/
-│   ├── foreman-repo.sh / openvox-repo.sh
+│   ├── repo.sh                          # 현재 기본: 반입 RPM으로 로컬 repo 연결
+│   ├── foreman-repo.sh / openvox-repo.sh # 기존 외부/managed repo 호환용
 │   ├── openvox-install.sh / foreman-install.sh
 │   ├── ca-init.sh                       # 명시적인 최초 CA 초기화/기존 완전한 CA 검증
 │   └── configure.sh                     # 두 answers를 함께 적용
@@ -30,7 +31,9 @@ bootstrap/
 ├── agent/repo.sh / install.sh / config.sh
 ├── user-data/                           # cloud-init·직접 API 호출 Bash 함수·독립 Go 구현
 ├── examples/                            # 비밀값 없는 입력
+├── local/                               # 실제 server.json·rpm-repo·keys·manifests (Git 제외)
 └── lib/
+    ├── local-repo.sh                    # 반입 RPM·키 검증 및 file:// repo 작성
     ├── bootstrap.sh                     # Bash+jq: 저장소·패키지 단계 및 진입점
     └── configure.rb                     # OpenVox의 Ruby 표준 라이브러리: 설정·CA 처리
 ```

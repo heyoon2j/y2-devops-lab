@@ -16,7 +16,12 @@ foreman-puppet/
 │   │   ├── server.json             # 이전 Ubuntu 관리 서버 예제
 │   │   ├── agent.json              # 대상 Agent 입력 예제
 │   │   └── register.sh             # user-data 등록 함수 호출 예제
-│   ├── server/                     # repo → install → CA → config 실행 스크립트
+│   ├── server/                     # repo.sh(로컬 RPM 연결) → install → CA → config
+│   ├── local/                      # README 외에는 Git 제외. 실제 반입 파일
+│   │   ├── server.json             # 실제 설치 입력
+│   │   ├── rpm-repo/               # 관리 서버 RPM·의존성 + repodata
+│   │   ├── keys/                   # GPG 공개키
+│   │   └── manifests/              # 버전·출처·해시 기록
 │   ├── agent/                      # 대상 Agent의 repo·install·config 스크립트
 │   ├── user-data/                  # Foreman API 등록 함수: Shell·Go
 │   ├── config/                     # 실행기가 읽는 설정 원본
@@ -84,7 +89,8 @@ foreman-puppet/
 
 ```text
 최초 설치
-복사한 입력 JSON + bootstrap/config/ → bootstrap/server/*.sh → 관리 서버 설치·설정
+bootstrap/local/rpm-repo + keys → server/repo.sh → DNF 로컬 저장소
+bootstrap/local/server.json + config/ → server/*.sh → 관리 서버 설치·설정
 
 지속 관리
 Foreman의 Role 배정 → 해당 Role이 Profile 선택

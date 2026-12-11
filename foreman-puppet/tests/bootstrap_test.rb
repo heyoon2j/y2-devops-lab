@@ -38,7 +38,7 @@ end
 
 # Every public wrapper remains read-only unless --apply is supplied.
 wrappers = Dir.glob(File.join(ROOT, '{server,agent}', '*.sh')).sort
-check(wrappers.size == 11, 'Missing stage wrapper')
+check(wrappers.size == 12, 'Missing stage wrapper')
 wrappers.each do |path|
   check(system('bash', '-n', path), "Bash syntax: #{path}")
   check(system('bash', path, '--help', out: File::NULL), "Help failed: #{path}")
@@ -46,6 +46,47 @@ end
 %w[foreman-repo openvox-repo foreman-install openvox-install foreman-config openvox-config ca-init agent-repo agent-install agent-config].each do |action|
   plan = shell_plan(action, fixture(agent: action.start_with?('agent-')))
   check(plan['mode'] == 'plan' && plan['unresolved'].empty?, "Invalid plan #{action}: #{plan['unresolved']}")
+end
+
+# Local repository plans never import keys or publish files. Invalid inputs block apply.
+Dir.mktmpdir('repo-test-', File.join(ROOT, 'local')) do |dir|
+  repo = File.join(dir, 'rpms')
+  FileUtils.mkdir_p(File.join(repo, 'repodata'))
+  File.write(File.join(repo, 'repodata/repomd.xml'), 'plan fixture only')
+  File.write(File.join(repo, 'example.rpm'), 'plan fixture only; not a real RPM')
+  %w[foreman openvox].each { |name| File.write(File.join(dir, "#{name}.asc"), 'plan fixture only') }
+  cfg = JSON.parse(File.read(File.join(ROOT, 'examples/server-rocky9.json')))
+  relative = dir.delete_prefix(ROOT + '/')
+  cfg['repositories']['local_path'] = "#{relative}/rpms"
+  cfg['repository_key_files'] = %w[foreman openvox].to_h { |name| [name, "#{relative}/#{name}.asc"] }
+  cfg['repository_keys'] = { 'foreman' => 'A' * 40, 'openvox' => 'B' * 40 }
+  run = lambda do |input_cfg, apply = false|
+    input = File.join(dir, 'input.json'); File.write(input, JSON.generate(input_cfg))
+    args = ['bash', File.join(ROOT, 'server/repo.sh'), '--config', input]
+    args << '--apply' if apply
+    Open3.capture3(*args)
+  end
+  out, err, status = run.call(cfg)
+  check(status.success?, "Local repo plan failed: #{err}")
+  plan = JSON.parse(out)
+  check(plan['unresolved'].empty?, "Local repo unresolved: #{plan['unresolved']}")
+  check(plan['operations'].map { |op| op['type'] } == %w[verify_and_import_key verify_and_import_key file], 'Unexpected operations')
+  content = plan['operations'].last['content']
+  check(content.include?("baseurl=file://#{repo}") && content.include?('gpgcheck=1'), 'Local path/signature protection missing')
+  check(content.include?("gpgkey=file://#{dir}/foreman.asc"), 'Relative key path resolved incorrectly')
+  check(Dir.children(repo).sort == %w[example.rpm repodata], 'Plan changed bundle')
+  [['repositories', 'local_path', '../escape'], ['repositories', 'local_id', "bad\nrepo"],
+   ['repositories', 'enabled_ids', ['unrelated']], ['repository_keys', 'foreman', 'bad'],
+   ['repository_key_files', 'foreman', '/missing/key.asc'], ['os', 'architecture', 'aarch64']].each do |section, key, value|
+    bad = Marshal.load(Marshal.dump(cfg)); bad[section][key] = value
+    out, = run.call(bad)
+    check(!JSON.parse(out)['unresolved'].empty?, "Unsafe input accepted: #{section}.#{key}")
+    _, _, status = run.call(bad, true)
+    check(!status.success?, 'Invalid apply was not blocked')
+  end
+  File.delete(File.join(repo, 'repodata/repomd.xml'))
+  out, = run.call(cfg)
+  check(!JSON.parse(out)['unresolved'].empty?, 'Missing metadata accepted')
 end
 
 # Rocky management stages use RPM names and approved existing repositories/local keys.
@@ -279,4 +320,4 @@ Dir.mktmpdir do |dir|
   out, = Open3.capture3(env.merge('TEST_CA_IP' => '10.1.0.99'), 'bash', script, *args)
   check(out.include?('FAIL Host/CA DNS does not resolve to this VM: ca.dev.internal'), 'CA DNS incorrectly pooled')
 end
-puts 'Passed: 11 wrappers; all stages plan-only; 7 OS x 2 architectures; exact pins; internal CA/manual approval/trust anchor; native templates; merge/guards; timeout; NLB/backend TLS and DNS roles.'
+puts 'Passed: 12 wrappers; all stages plan-only; 7 OS x 2 architectures; exact pins; internal CA/manual approval/trust anchor; native templates; merge/guards; timeout; NLB/backend TLS and DNS roles.'

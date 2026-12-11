@@ -31,10 +31,14 @@
   "foreman_service_fqdn": null,
   "repositories": {
     "mode": "existing",
-    "enabled_ids": []
+    "enabled_ids": [
+      "foreman-import"
+    ],
+    "local_id": "foreman-import",
+    "local_path": "local/rpm-repo"
   },
   "repository_key_files": {
-    "foreman": null,
-    "openvox": null
+    "foreman": "local/keys/foreman.asc",
+    "openvox": "local/keys/openvox.asc"
   }
 }

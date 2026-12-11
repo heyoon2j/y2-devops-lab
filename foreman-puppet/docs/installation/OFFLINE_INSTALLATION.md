@@ -1,5 +1,7 @@
 # 폐쇄망 다운로드·검증 상세
 
+관리 서버의 최종 반입 위치는 `foreman-puppet/bootstrap/local/`이다. 번들 출력의 RPM·repodata는 `local/rpm-repo/`, GPG 공개키는 `local/keys/`, 검증 기록은 `local/manifests/`로 배치한다. 다른 OS/CPU용 Agent 번들은 분리한다. 입력 작성과 `server/repo.sh` 실행 순서는 [설치 시작 안내](../../bootstrap/README.md)를 따른다.
+
 관리 서버 목표는 Rocky Linux 9 x86_64이며 외부 저장소 접근이 제한된다.
 서버에서 접근 가능한 사내/승인 저장소는 직접 사용하고, 접근 불가한 패키지·의존성만 외부에서 준비해 반입한다.
 내부 저장소와 반입 로컬 저장소를 함께 사용해 의존성을 검증한다. 아래 전체 번들 절차는 외부 반입이 필요한 부분에 적용한다.
