@@ -34,7 +34,7 @@ bash scripts/server-preflight.sh --help
 ## 다음 설치 절차에서 구현할 내용
 
 현재 최초 설치는 [시작 안내](../../bootstrap/README.md)의 실행 단계를 사용한다.
-남은 검증은 반입 의존성·PostgreSQL16 stream·Java 실제 빌드, HTTP80 프록시 설정, Foreman/Proxy/ENC,
+남은 검증은 반입 의존성·PostgreSQL16 stream·Java21 RPM 실제 버전, HTTP80 프록시 설정, Foreman/Proxy/ENC,
 CA 발급·서명과 테스트 Agent 실제 적용이다. RDS/Server2 적용 자동화·통합 readiness는 후속이다.
 
 ## Rocky 9 x86_64 전환 입력

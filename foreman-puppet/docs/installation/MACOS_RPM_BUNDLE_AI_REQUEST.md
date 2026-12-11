@@ -40,15 +40,15 @@ Ubuntu 20은 지원·제공 확인 전 버전을 확정하지 마세요. 나머�
 각 OS/CPU별 환경에서 해석하고, Ubuntu는 RPM/createrepo 대신 APT/DEB 저장소 서명·해시 방식으로 준비하세요.
 아래 RPM 절차는 관리 서버 및 RPM 계열 Agent에 적용하며, DEB 의존성 수집은 별도 실행기로 작성하세요.
 
-## 별도 Java 배포본
+## Java RPM 포함
 
-관리 서버의 전용 Java도 함께 준비하세요. [런타임 관리 기준](../../bootstrap/REFERENCE.md#java와-런타임-관리)을 따릅니다.
-Temurin은 OpenJDK 기반 배포판입니다. 공식 Adoptium에서 Java 21 LTS·Linux·x64·JDK·tar.gz를 선택하고
-사용자 최소 기준 21.0.13 이상인지 실제 버전/빌드를 확인하세요. 없다면 임의 대체하지 말고 보고하세요.
-공식 출처·서명·해시·빌드 번호를 기록하고 RPM repo 밖의 별도 java/ 폴더에 보존하세요.
-실제 서버의 /opt/java 버전 경로와 JAVA_BIN 배치 가이드를 제공하되 다운로드 단계에서 운영 서버를 변경하지 마세요.
-전용 tar.gz를 제공해도 OpenVox RPM의 Java Requires는 충족해야 하므로 필요한 의존성 RPM을 임의 제외하지 마세요.
-Java 21이거나 버전 하한을 만족한다는 것만으로 모든 취약점이 해소됐다고 표시하지 마세요.
+2026-12-11 결정에 따라 Java도 RPM으로 준비하세요. 이전 tar.gz·별도 java/ 폴더 지시는 대체합니다.
+Rocky9 x86_64의 java-21-openjdk-headless 21 LTS, 사용자 최소 기준21.0.13 이상과 필요한 의존성을
+제품 RPM과 같은 repo/에 넣고 실제 공급자·전체 VERSION-RELEASE·서명을 기록하세요.
+원하는 버전이 없으면 임의의 낮은 버전을 받지 말고 결과를 보고하세요. 받은 OpenVox RPM의 추가 JDK 요구도 확인하세요.
+설치 후 rpm -ql로 확인한 Java 경로를 JAVA_BIN에 지정하는 가이드를 제공하고 실제 기동은 별도 검증으로 남기세요.
+Java는 OpenVox Server용이며 Agent 번들에는 포함하지 마세요. 최소 버전 충족만으로 전체 취약점 해소라고 표시하지 마세요.
+[런타임 관리 기준](../../bootstrap/REFERENCE.md#java와-런타임-관리)을 따르세요.
 
 ## 가장 먼저 할 검증
 

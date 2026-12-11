@@ -212,39 +212,27 @@ Temurin은 OpenJDK와 무관한 별도 Java 구현이 아니다. 공급자·패�
 
 ### 이번 다운로드·배치 기준
 
-- 관리 서버: Rocky 9 x86_64. Java 21 LTS를 선택하고 **사용자가 제시한 최소 기준 21.0.13 이상**을 확인한다.
-  이는 모든 취약점이 해소됐다는 판정이 아니며 공급자 보안 권고·실제 빌드·OpenVox 호환성을 함께 확인한다.
-- [Temurin 공식 다운로드](https://adoptium.net/temurin/releases/?version=21&os=linux&arch=x64&package=jdk)에서
-  **Linux / x64 / JDK / tar.gz**를 선택한다. 맥북에서 받아도 macOS/ARM용을 선택하지 않는다.
-- 실제 제공 버전·빌드 번호·파일명·출처·서명/해시를 기록한다. 현재 특정 tar.gz를 다운로드하거나 실서버에서 검증한 상태는 아니다.
-- 서명·해시를 검증한 뒤 버전별 경로에 배치한다. 설치 디렉터리와 링크는 root가 관리하고 서비스 계정에 쓰기 권한을 주지 않는다.
+2026-12-11 결정: **Java도 RPM으로 관리한다.** 이전 tar.gz + /opt/java/openvox-current 계획을 대체한다.
+관리 서버는 Rocky 9 x86_64, Java 21 LTS이며 사용자 최소 기준21.0.13 이상을 실제 패키지/공급자 보안 공지와 대조한다.
+이 버전 하한만으로 모든 취약점이 해소됐다고 판단하지 않는다.
 
-```text
-/opt/java/
-├── jdk-21.0.13+실제빌드번호/  # 예시 이름. 실제 받은 버전/빌드로 변경
-└── openvox-current -> 위 경로
-```
+기본 후보 패키지는 java-21-openjdk-headless다. 받은 OpenVox Server RPM의 Requires가 추가 JDK 패키지를 요구하면
+그 요구까지 충족한다. 공급자별 RPM 이름을 혼용하거나 --nodeps로 우회하지 않는다.
+[Rocky 공식 AppStream RPM](https://dl.rockylinux.org/pub/rocky/9/AppStream/x86_64/os/Packages/j/) 또는 승인된 사내 repo에서
+정확한 Java 21 버전과 의존성을 준비하고, 다른 제품과 같은 rpm-repo/에 넣는다. 별도 tar.gz를 중복 운영하지 않는다.
 
-Rocky의 `/etc/sysconfig/puppetserver`에 다음 설정을 사용한다. 기존 JVM 옵션 등 다른 설정은 보존한다.
-
-```sh
-JAVA_BIN=/opt/java/openvox-current/bin/java
-```
-
-[OpenVox Server 공식 사전 요구 사항](https://docs.openvoxproject.org/openvox-server/latest/install_pre.html)은
-외부 JDK 사용 시 JAVA_BIN 지정을 안내한다. 배포판 JDK 외의 공급자 빌드는 실제 기동·Agent 통신 검증 후 적용한다.
-JAVA_HOME이나 shell PATH만 변경한 것으로 systemd 서비스가 새 Java를 사용한다고 가정하지 않는다.
-현재 bootstrap은 이 Java 배치·JAVA_BIN 설정을 자동 적용하지 않는다. installer 재실행 후에도 값이 유지되는지 확인한다.
-
-**경로 지정은 RPM의 Java 의존성을 대신 충족하지 않는다.** 받은 OpenVox Server RPM의 Requires와 설치 트랜잭션을 확인한다.
-필요한 OS Java RPM이 함께 설치될 수 있으며, 이를 --nodeps로 우회하거나 강제 삭제하지 않는다.
-그 경우 서비스가 실제 사용하는 전용 JDK와 설치된 OS Java RPM을 모두 보안 업데이트 대상으로 기록한다.
+DNF로 버전·서명을 검증해 설치한 후 rpm -ql로 실제 bin/java 경로를 확인한다.
+Rocky의 /etc/sysconfig/puppetserver에 JAVA_BIN을 해당 경로로 지정하고 기존 JVM 옵션은 보존한다.
+[OpenVox 공식 사전 요구 사항](https://docs.openvoxproject.org/openvox-server/latest/install_pre.html)을 대조한다.
+시스템 alternatives/PATH 변경이 서비스에 적용됐다고 가정하지 않고 systemd와 실행 중 프로세스를 확인한다.
+현재 bootstrap은 Java RPM 선택·설치·JAVA_BIN 편집을 자동 수행하지 않는다. installer 재실행 뒤 설정 유지도 검증한다.
+Agent만 설치한 대상 노드에는 Java가 필요 없고 Agent 내장 Ruby를 사용한다.
 
 ### 교체와 다른 런타임의 관리
 
 | 구성 요소 | 관리 방식 |
 | --- | --- |
-| Java | 전용 버전 경로 + JAVA_BIN. 보안 업데이트 확인·반입·교체는 직접 수행 |
+| Java | RPM+DNF로 패키지·의존성 관리. JAVA_BIN으로 OpenVox용 실행 경로 지정 |
 | Foreman·플러그인·Smart Proxy | 공식 RPM과 installer로 호환 조합 관리 |
 | Foreman용 Ruby·Rails | 호환되는 OS/Foreman RPM 조합. 임의 gem update·런타임 경로 변경 금지 |
 | OpenVox Server·Agent와 Agent 내장 Ruby | 제품 패키지 단위 업데이트. 내장 Ruby만 교체하지 않음 |
@@ -252,8 +240,11 @@ JAVA_HOME이나 shell PATH만 변경한 것으로 systemd 서비스가 새 Java�
 | Puppet 코드·Hiera | Git 이력과 배포 버전으로 관리 |
 | Node.js·npm·컴파일러 | 직접 소스 빌드할 때 준비. 공식 RPM 설치를 위해 별도 빌드 환경을 운영 서버에 만들지 않음 |
 
-Java 교체는 새 버전 디렉터리에 준비 → 개발 검증 → 점검 시간에 링크 변경 → OpenVox Server 재시작 순서다.
-실행 중인 JVM은 링크만 바꿔도 교체되지 않는다. `/opt/java/openvox-current/bin/java -version`으로 선택 경로를 확인하고,
-재시작된 서비스의 실행 경로·로그·Catalog/Report 및 Agent 통신까지 확인한다. 실패 시 이전 링크로 되돌린 뒤 다시 재시작한다.
-이전 디렉터리는 검증 완료 전 삭제하지 않는다. 제품/플러그인 업데이트의 DB 마이그레이션은 Java 링크 롤백으로 복구되지 않으므로
-DB·설정·CA 상태 백업과 해당 제품의 복구 절차를 별도로 따른다.
+Java 21 패치 업데이트는 새 RPM·의존성 반입 → 개발 검증 → 로컬 repo 갱신 → 정확한 버전 DNF 업데이트 →
+JAVA_BIN 경로 재확인 → OpenVox 재시작 → 실제 JVM·Catalog/Report 검증 순서다.
+실행 중인 JVM은 RPM을 업데이트해도 재시작 전에는 바뀌지 않는다. 다른 Java 사용 서비스의 영향도 확인한다.
+
+21→25는 사용 중인 OpenVox Server 버전의 Java25 지원을 먼저 확인한다. 필요하면 제품 업데이트도 함께 검증한다.
+지원이 확인되면 Java25를 병행 설치 → JAVA_BIN을 실제25 경로로 변경 → 서비스 재시작·검증한다.
+문제가 있으면 유지한21로 경로를 되돌려 재시작한다. 패치 downgrade는 이전 RPM·의존성·호환성 검증이 필요하며 DNF history만으로 보장되지 않는다.
+Foreman/플러그인 DB 마이그레이션은 Java/RPM 롤백과 별개이므로 DB·설정·CA 백업과 복원 절차를 따른다.

@@ -24,7 +24,7 @@ PostgreSQL만 내부 조회 가능하다고 확인했으며 **16.x 제공 여부
 | `openvox-server` | Catalog 생성·Agent 통신·내장 CA | **9.2.0** — RPM release는 받은 파일 확인 | 외부 다운로드·반입 |
 | `openvox-agent` | 관리 서버 런타임·Agent | **9.4.0** — RPM release는 받은 파일 확인 | 외부 다운로드·반입 |
 | `postgresql-server` | 로컬 DB | **16.x AppStream** — patch/release 미확정 | 내부 저장소 조회 가능, 16.x 여부 확인 필요 |
-| Eclipse Temurin (OpenJDK 배포판) | OpenVox용 Java 런타임 | **21 LTS, 최소 21.0.13 이상** — 실제 빌드 미확정 | Linux x64 JDK tar.gz 반입·별도 경로 |
+| `java-21-openjdk-headless` | OpenVox Server용 Java 런타임 | **21 LTS, 최소 21.0.13 이상** — 실제 RPM release 미확정 | Rocky 9 x86_64 RPM·의존성 반입 또는 승인 내부 repo |
 
 이름의 `_`와 `-`를 그대로 사용한다. `foreman_puppet`은 플러그인 이름이며 위 표는 RPM 이름이다.
 Ubuntu의 `ruby-foreman-puppet`·`postgresql-16`, PGDG의 `postgresql16-server`와 혼용하지 않는다.
@@ -32,27 +32,77 @@ installer·Proxy의 5.0.1-1.el9.noarch RPM은 [공식 목록](https://yum.thefor
 플러그인은 [Foreman 5.0 공식 패키징 정의](https://github.com/theforeman/foreman-packaging/blob/rpm/5.0/packages/plugins/rubygem-foreman_puppet/rubygem-foreman_puppet.spec)의 **11.2.1 / Foreman >= 5.0**을 반영했다. 이전 10.1.3 후보를 대체한다. 배포 RPM의 전체 release·서명·실기 통합은 별도 확인한다.
 Foreman·OpenVox의 정확한 RPM release와 DB patch는 실제 받은 파일/승인 저장소에서 확인해 입력의 핀을 채운다.
 입력 JSON의 package_versions에는 위 표의 축약 숫자가 아니라 받은 RPM의 정확한 VERSION-RELEASE를 적는다.
-입력 예제의 null은 실제 반입 파일로 채우기 위한 자리이며 버전 자동 선택을 뜻하지 않는다. Java는 이 JSON의 package_versions에 넣지 않고 별도 경로로 준비한다.
+입력 예제의 null은 실제 반입 파일로 채우기 위한 자리이며 버전 자동 선택을 뜻하지 않는다. Java는 현재 JSON의 package_versions에 넣지 않고 아래 별도 DNF 단계에서 검증·설치한다. 설치 실행기가 Java 버전을 자동 고정하지 않는다.
 저장소의 최신 후보로 버전을 자동 변경하지 않는다. 제품 목록과 버전은 확인 후 입력 JSON에 관리자가 지정한다.
 
 대상 노드에는 Agent와 의존성만 필요하다. 대상 OS/CPU별 번들은 [14개 조합 표](../docs/installation/OS_COMPATIBILITY.md#대상-agent-다운로드-목록)를 따르고 관리 서버 번들과 분리한다.
 
 ## 2. 서버에 올릴 파일
 
-```text
-/opt/foreman-setup/
-├── foreman-puppet/     # 이 프로젝트 전체: bootstrap/config/lib/scripts와 Puppet 코드 포함
-├── rpm-repo/          # 제품·누락 의존성 RPM과 repodata/
-├── keys/              # 검증된 공급자/사내 서명 GPG 공개키
-├── manifests/         # 버전·출처·서명 확인 기록·해시 목록
-└── java/              # Linux x64 JDK tar.gz·서명·해시
+**폴더 구조를 새로 설계할 필요는 없다. 아래 한 묶음을 만들어 서버에 복사하면 된다.**
+`foreman-setup`은 우리가 정한 반입 폴더 이름이지 설치 프로그램이나 제품 이름이 아니다.
 
-/root/foreman-server.json  # 아래에서 예제를 복사해 작성할 실제 입력
+### 맥북에서 준비할 묶음
+
+Finder에서 foreman-setup 폴더를 만들고, 그 안에 rpm-repo·keys·manifests 폴더를 만든다.
+foreman-puppet은 빈 폴더를 새로 만드는 것이 아니라 저장소에서 기존 폴더 전체를 복사한다.
+
+```text
+foreman-setup/                      # 통째로 서버의 /opt/foreman-setup 에 복사
+├── foreman-puppet/                 # Git 저장소 안의 foreman-puppet 폴더 전체를 그대로 복사
+│   ├── bootstrap/                 # 이 안의 server/*.sh만 떼어내지 않음
+│   ├── scripts/
+│   └── ...                        # config·lib·data·site-modules 등 원래 구조 유지
+├── rpm-repo/                       # 받은 관리 서버용 RPM 전부 + 필요한 의존성
+│   ├── foreman-….rpm
+│   ├── foreman-installer-….rpm
+│   ├── foreman-proxy-….rpm
+│   ├── rubygem-foreman_puppet-….rpm
+│   ├── openvox-server-….rpm
+│   ├── openvox-agent-….rpm         # Rocky 9 x86_64용
+│   ├── java-21-openjdk-headless-….rpm
+│   ├── 기타 의존성 RPM들
+│   └── repodata/                  # 없으면 4번에서 생성
+├── keys/                          # 검증할 GPG 공개키. 서버/노드 인증서가 아님
+│   ├── foreman.asc                # 예시 이름. 실제 서명 키 사용
+│   └── openvox.asc                # OS/Java·사내 서명 키도 필요하면 포함
+└── manifests/                     # 파일 목록·정확한 버전·출처·해시 기록
 ```
 
-release RPM은 저장소 설정 파일이며 제품 본체를 대신하지 않는다. 폐쇄망에서는 외부 repo 설정을 실행하는 대신 반입 로컬 repo를 사용한다.
-내부 HTTPS용 CA 인증서·서버 인증서·개인키는 별도 보안 경로에 준비한다. 개인키·PAT·비밀번호는 공통 번들이나 Git에 넣지 않는다.
-Agent↔OpenVox 내장 CA와 NLB의 ACM 인증서는 별개다. `tls.*`는 내부 Foreman 서비스용 파일 경로다.
+| 받은 파일 | 넣을 곳 |
+| --- | --- |
+| Foreman·installer·Proxy·플러그인·OpenVox Server/Agent·Java와 의존성 `.rpm` | `foreman-setup/rpm-repo/` |
+| 공식 GPG 공개키 | `foreman-setup/keys/` |
+| SHA256SUMS·패키지 버전 목록 | `foreman-setup/manifests/` 또는 번들에서 정한 원래 상대 경로 유지 |
+| 저장소의 `foreman-puppet/` 폴더 | `foreman-setup/foreman-puppet/` |
+| 다른 OS/CPU용 Agent RPM·Ubuntu DEB | 이 관리 서버용 묶음과 별도 보관. 여기서는 설치하지 않음 |
+| `openvox9-release` 같은 release RPM | 제품 본체가 아님. existing/local repo 방식에는 필수 아님 |
+
+파일명의 `…`는 설명용이다. 실제 받은 파일명은 그대로 둔다. 상위 y2-devops-lab 전체가 아니라 **그 안의 foreman-puppet 폴더**를 복사한다.
+Java는 RPM 방식으로 결정했으므로 별도의 java/·tar.gz·/opt/java 디렉터리는 만들지 않는다.
+
+### 서버에서의 최종 위치
+
+위 묶음을 사내 반입/SFTP 등 허용된 방법으로 올려 최종 경로가 다음이 되게 한다.
+
+```text
+/opt/foreman-setup/foreman-puppet/bootstrap/server/foreman-install.sh
+/opt/foreman-setup/rpm-repo/받은파일.rpm
+/opt/foreman-setup/keys/foreman.asc
+```
+
+폴더가 한 단계 더 중첩되지 않았는지 확인한다. 이후 명령은 아래 위치에서 실행한다.
+
+```sh
+cd /opt/foreman-setup/foreman-puppet
+ls bootstrap/server/foreman-install.sh
+ls /opt/foreman-setup/rpm-repo/*.rpm
+```
+
+실제 설정 입력은 5번에서 `/root/foreman-server.json`으로 만든다. **지금 빈 JSON을 만들 필요는 없다.**
+내부 HTTPS용 CA 인증서·서버 인증서·개인키는 config 단계 전에 별도 보안 경로에 준비한다.
+GPG 키는 패키지 검증용이고 이 서비스 인증서와 다르다. 개인키·PAT·비밀번호는 공통 번들이나 Git에 넣지 않는다.
+Agent↔OpenVox 내장 CA와 NLB ACM도 별개다. `tls.*`에는 내부 Foreman 서비스용 파일 경로를 넣는다.
 
 ## 3. 사전 점검
 
@@ -74,7 +124,7 @@ Bash·jq·GPG·OpenSSL·coreutils·util-linux·RPM·DNF 등 실행기에 필요�
 1. 해시 목록 기준 경로에서 `sha256sum -c SHA256SUMS`로 무결성을 확인한다. 출처·GPG 주 지문도 별도로 대조한다.
 2. 별도 대조한 GPG 공개키를 승인된 RPM 키 DB에 등록한 후 RPM 서명을 검사한다. NOKEY/미서명/실패를 성공으로 취급하지 않는다.
    미서명 RPM이면 승인된 공급·사내 서명 방식을 준비하며 스크립트의 gpgcheck를 끄지 않는다.
-3. `rpm-repo/repodata/`가 없으면 다운로드 환경에서 createrepo_c로 생성한다. module 패키지가 있으면 module metadata도 보존한다.
+3. `rpm-repo/repodata/`가 없으면 createrepo_c가 있는 다운로드 환경 또는 준비된 서버에서 `createrepo_c /opt/foreman-setup/rpm-repo`로 생성한다. 다운로드 환경에서는 그 환경의 실제 폴더 경로를 사용한다. module 패키지가 있으면 module metadata도 보존한다.
 4. 아래처럼 **실제 경로에 맞춘** 로컬 repo 파일을 `/etc/yum.repos.d/foreman-import.repo`에 준비한다.
 
 ```ini
@@ -118,34 +168,53 @@ PostgreSQL 16 AppStream 제공·기존 module/DB 충돌을 확인한다. 스크�
 
 ## 6. 패키지 설치
 
-아래 명령은 모두 **plan**이며 실제 설치하지 않는다. 각 단계의 unresolved와 계획을 확인한 뒤
-그 단계에만 --apply를 붙여 root로 적용한다. 한꺼번에 자동 실행하지 않는다.
+**GPG 키 → Java → OpenVox → Foreman 순서**다. 먼저 키 등록 계획을 확인한다.
 
 ```sh
 bash bootstrap/server/foreman-repo.sh --config /root/foreman-server.json
 bash bootstrap/server/openvox-repo.sh --config /root/foreman-server.json
+```
+
+기본은 plan이다. unresolved와 동작을 확인한 뒤 그 단계에만 --apply를 붙여 root로 적용한다.
+existing repo 단계는 GPG 키 검증·등록만 하고 4번의 repo 파일은 만들지 않는다.
+
+Java는 승인된 활성 저장소만 남긴 상태에서 아래 조회·트랜잭션 검토를 수행한다. 아직 설치하지 않는 명령이다.
+
+```sh
+dnf --showduplicates list java-21-openjdk-headless
+dnf --assumeno install java-21-openjdk-headless
+```
+
+21 계열·최소 21.0.13 기준과 서명·전체 VERSION-RELEASE·의존성을 확인한 뒤 승인한 **정확한 버전**으로 DNF 설치한다.
+기준 버전이 저장소에 없으면 기존 낮은 버전을 설치하고 넘어가지 않는다. Java RPM과 관련 OS 의존성은 모두 보안 관리 대상이다.
+현재 bootstrap은 이 Java 선택/설치 단계를 자동 실행하지 않는다.
+
+이어서 아래 명령도 plan으로 보고 단계별로 --apply를 붙인다. 한꺼번에 자동 실행하지 않는다.
+
+```sh
 bash bootstrap/server/openvox-install.sh --config /root/foreman-server.json
 bash bootstrap/server/foreman-install.sh --config /root/foreman-server.json
 ```
 
-existing 모드의 repo 단계는 **GPG 키 검증·등록만** 하며 4번의 repo 파일을 대신 만들지 않는다.
 install 단계는 모든 repo를 끈 뒤 enabled_ids만 허용하고 서명 검사를 강제한다.
-OpenVox를 먼저 설치해 config 실행에 필요한 내장 Ruby를 확보한다. Python을 별도로 추가하지 않는다.
+OpenVox를 먼저 설치해 config가 쓰는 **Agent 내장 Ruby**를 확보한다. 별도 Ruby·Python을 수동 빌드하지 않는다.
+Foreman·Proxy가 쓰는 OS Ruby/Gem은 RPM 의존성으로 함께 준비한다.
 
-## 7. Java 배치와 경로 지정
+## 7. Java 실행 경로 확인
 
-검증한 Temurin 21 Linux x64 JDK tar.gz를 `/opt/java/` 아래의 **새 버전 디렉터리**에 풀고,
-`/opt/java/openvox-current`가 그 디렉터리를 가리키게 한다. 배치 파일은 root 소유로 관리한다.
-`/etc/sysconfig/puppetserver`에 기존 옵션을 보존하며 다음을 설정한다.
+Java는 RPM이 표준 위치에 설치하므로 /opt/java에 수동 압축 해제하지 않는다.
 
 ```sh
-JAVA_BIN=/opt/java/openvox-current/bin/java
+rpm -q java-21-openjdk-headless
+rpm -ql java-21-openjdk-headless | grep '/bin/java$'
+java -version
 ```
 
-`/opt/java/openvox-current/bin/java -version`으로 21 계열·최소 21.0.13 기준·실제 빌드를 확인한다.
-JAVA_BIN 설정은 RPM의 Java 의존성을 충족시키지 않는다. 필요하면 OS Java RPM도 설치·패치 관리한다.
-CA 초기화·서비스 실행 전에 사용할 Java 경로를 준비한다. 현재 bootstrap은 압축 해제·링크·JAVA_BIN을 자동 적용하지 않는다.
-OpenJDK/Temurin 차이와 이후 Java 교체는 [런타임 상세](REFERENCE.md#java와-런타임-관리)를 참고한다.
+패키지가 설치한 실제 Java 21 실행 경로를 확인한 뒤 `/etc/sysconfig/puppetserver`의 JAVA_BIN에 지정한다.
+기존 JVM 옵션은 보존한다. 경로를 추측하거나 shell PATH만으로 서비스의 Java가 바뀌었다고 판단하지 않는다.
+CA 초기화·서비스 실행 전에 이 값을 준비하고, installer 재실행 후에도 유지되는지 확인한다.
+JAVA_BIN 지정은 아직 수동 단계다. Java는 관리 서버의 OpenVox Server에 필요하고 **Agent만 설치하는 대상 노드에는 필요 없다.**
+업데이트·21→25 전환·실제 프로세스 확인은 [런타임 상세](REFERENCE.md#java와-런타임-관리)를 따른다.
 
 ## 8. CA 초기화와 서비스 설정
 
