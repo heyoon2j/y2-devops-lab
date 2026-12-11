@@ -3,9 +3,9 @@
 set -euo pipefail
 export LC_ALL=C
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
-input=$root/local/server.json
+input=$root/config/server.json
 apply=false
-usage() { echo 'Usage: server/repo.sh [--config INPUT.json] [--apply] (default: plan, local/server.json)'; }
+usage() { echo 'Usage: server/repo.sh [--config INPUT.json] [--apply] (default: plan, config/server.json)'; }
 while (($#)); do
   case $1 in
     --help|-h) usage; exit 0;;
@@ -15,7 +15,7 @@ while (($#)); do
   esac
 done
 command -v jq >/dev/null || { echo 'jq is required' >&2; exit 1; }
-[[ -f $input ]] || { echo "Copy examples/server-rocky9.json to $root/local/server.json and fill it first" >&2; exit 1; }
+[[ -f $input ]] || { echo "Copy examples/server-rocky9.json to $root/config/server.json and fill it first" >&2; exit 1; }
 jq -e 'type == "object"' "$input" >/dev/null
 get() { jq -r "$1 // empty" "$input"; }
 errors=(); operations='[]'
@@ -35,7 +35,7 @@ repo_id=$(get .repositories.local_id); repo_id=${repo_id:-foreman-import}
 jq -e --arg id "$repo_id" '(.repositories.enabled_ids | type == "array") and (.repositories.enabled_ids | index($id) != null)' "$input" >/dev/null || error 'Include local_id in repositories.enabled_ids'
 repo_dir=$(path "$(get .repositories.local_path)") || { error 'Invalid repositories.local_path'; repo_dir=''; }
 [[ -n $(get .repositories.local_path) ]] || error 'Set repositories.local_path (relative to bootstrap or absolute)'
-[[ -f $repo_dir/repodata/repomd.xml && ! -L $repo_dir ]] || error 'Prepare rpm-repo/repodata first; use createrepo_c for a non-module bundle or preserve original module metadata'
+[[ -f $repo_dir/repodata/repomd.xml && ! -L $repo_dir ]] || error 'Prepare packages/rpm/repodata first; use createrepo_c for a non-module bundle or preserve original module metadata'
 shopt -s nullglob
 rpms=("$repo_dir"/*.rpm)
 ((${#rpms[@]})) || error 'No RPMs found in the local repository root'

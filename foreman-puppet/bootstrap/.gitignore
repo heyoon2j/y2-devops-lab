@@ -1,5 +1,13 @@
 __pycache__/
 *.pyc
-# Keep populated site inputs and any local credentials out of Git.
-local/*
-!local/README.md
+# Actual installation inputs and imported packages stay out of Git.
+/config/server.json
+/config/agent.json
+/packages/rpm/*
+/packages/keys/*
+/packages/manifests/*
+# Keep old imported files ignored until the operator moves them.
+/local/
+!/packages/rpm/README.md
+!/packages/keys/README.md
+!/packages/manifests/README.md

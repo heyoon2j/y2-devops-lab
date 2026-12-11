@@ -35,10 +35,10 @@
       "foreman-import"
     ],
     "local_id": "foreman-import",
-    "local_path": "local/rpm-repo"
+    "local_path": "packages/rpm"
   },
   "repository_key_files": {
-    "foreman": "local/keys/foreman.asc",
-    "openvox": "local/keys/openvox.asc"
+    "foreman": "packages/keys/foreman.asc",
+    "openvox": "packages/keys/openvox.asc"
   }
 }

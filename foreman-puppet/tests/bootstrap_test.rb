@@ -49,7 +49,7 @@ end
 end
 
 # Local repository plans never import keys or publish files. Invalid inputs block apply.
-Dir.mktmpdir('repo-test-', File.join(ROOT, 'local')) do |dir|
+Dir.mktmpdir('repo-test-', File.join(ROOT, 'packages')) do |dir|
   repo = File.join(dir, 'rpms')
   FileUtils.mkdir_p(File.join(repo, 'repodata'))
   File.write(File.join(repo, 'repodata/repomd.xml'), 'plan fixture only')
@@ -95,13 +95,13 @@ Dir.mktmpdir('repo-test-', File.join(ROOT, 'local')) do |dir|
     key = name == 'rubygem-foreman_puppet' ? 'foreman-puppet-plugin' : name
     cfg['package_versions'][name] = baseline.fetch(key, '16.0') + '-1.el9'
   end
-  # Copy only executable sources to exercise default local/server.json from another cwd.
+  # Copy only executable sources to exercise default config/server.json from another cwd.
   Dir.mktmpdir do |isolated|
     %w[server lib config].each { |name| FileUtils.cp_r(File.join(ROOT, name), isolated) }
-    FileUtils.mkdir_p(File.join(isolated, 'local'))
+    FileUtils.mkdir_p(File.join(isolated, 'config'))
     copy = Marshal.load(Marshal.dump(cfg))
     copy['repositories']['local_path'] = repo
-    File.write(File.join(isolated, 'local/server.json'), JSON.generate(copy))
+    File.write(File.join(isolated, 'config/server.json'), JSON.generate(copy))
     %w[foreman-install openvox-install].each do |name|
       out, err, status = Open3.capture3('bash', File.join(isolated, "server/#{name}.sh"), chdir: '/')
       check(status.success?, "Default management input failed: #{err}")
@@ -110,10 +110,10 @@ Dir.mktmpdir('repo-test-', File.join(ROOT, 'local')) do |dir|
       args = result['operations'][0]['repository_args']
       check(args.include?("--setopt=foreman-import.baseurl=file://#{repo}") && args.include?('--disablerepo=*'), 'Local product repository not enforced')
       bad = Marshal.load(Marshal.dump(copy)); bad['repositories']['mode'] = 'managed'
-      File.write(File.join(isolated, 'local/server.json'), JSON.generate(bad))
+      File.write(File.join(isolated, 'config/server.json'), JSON.generate(bad))
       out, = Open3.capture3('bash', File.join(isolated, "server/#{name}.sh"))
       check(!JSON.parse(out)['unresolved'].empty?, 'Management installer accepted external repository mode')
-      File.write(File.join(isolated, 'local/server.json'), JSON.generate(copy))
+      File.write(File.join(isolated, 'config/server.json'), JSON.generate(copy))
     end
   end
   File.delete(File.join(repo, 'repodata/repomd.xml'))

@@ -17,14 +17,14 @@ foreman-puppet/
 │   │   ├── agent.json              # 대상 Agent 입력 예제
 │   │   └── register.sh             # user-data 등록 함수 호출 예제
 │   ├── server/                     # repo.sh(로컬 RPM 연결) → install → CA → config
-│   ├── local/                      # README 외에는 Git 제외. 실제 반입 파일
-│   │   ├── server.json             # 실제 설치 입력
-│   │   ├── rpm-repo/               # 관리 서버 RPM·의존성 + repodata
+│   ├── packages/                   # README 외에는 Git 제외. 실제 반입 파일
+│   │   ├── rpm/               # 관리 서버 RPM·의존성 + repodata
 │   │   ├── keys/                   # GPG 공개키
 │   │   └── manifests/              # 버전·출처·해시 기록
 │   ├── agent/                      # 대상 Agent의 repo·install·config 스크립트
 │   ├── user-data/                  # Foreman API 등록 함수: Shell·Go
 │   ├── config/                     # 실행기가 읽는 설정 원본
+│   │   ├── server.json             # 실제 설치 입력 — Git 제외
 │   │   ├── packages/
 │   │   │   ├── foreman-rpm.json    # Rocky용 Foreman·Proxy·플러그인·DB 목록
 │   │   │   ├── foreman.json        # Ubuntu용 목록
@@ -89,8 +89,8 @@ foreman-puppet/
 
 ```text
 최초 설치
-bootstrap/local/rpm-repo + keys → server/repo.sh → DNF 로컬 저장소
-bootstrap/local/server.json + config/ → server/*.sh → 관리 서버 설치·설정
+bootstrap/packages/rpm + keys → server/repo.sh → DNF 로컬 저장소
+bootstrap/config/server.json + config/ → server/*.sh → 관리 서버 설치·설정
 
 지속 관리
 Foreman의 Role 배정 → 해당 Role이 Profile 선택
@@ -100,4 +100,4 @@ Foreman의 Role 배정 → 해당 Role이 Profile 선택
 
 처음 구축할 때는 [설치 시작 안내](../bootstrap/README.md), 설치 후에는 [운영·관리 안내](operations/README.md)를 보면 된다.
 
-현재 관리 서버는 local의 다운로드 RPM을 사용한다. server/foreman-repo.sh·openvox-repo.sh도 server/repo.sh로 연결되며 config/repos 템플릿은 사용하지 않는다. server의 설치·CA·설정 명령은 local/server.json을 기본으로 읽는다.
+현재 관리 서버는 packages의 다운로드 RPM을 사용한다. server/foreman-repo.sh·openvox-repo.sh도 server/repo.sh로 연결되며 config/repos 템플릿은 사용하지 않는다. server의 설치·CA·설정 명령은 config/server.json을 기본으로 읽는다.

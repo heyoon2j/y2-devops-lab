@@ -100,4 +100,4 @@ CA 장애에서 새 CA를 생성해 기존 상태를 대체하지 않는다. 기
 앱/DB·Compiler readiness, RDS 이전·Server2/CA 승계는 실제 환경 검증 또는 추가 자동화가 필요하다.
 기존 서버 최초 설치용 bootstrap을 주기적으로 재실행하는 방식으로 운영하지 않는다.
 
-반입 패키지 교체 시에는 `bootstrap/local/rpm-repo/`와 검증 기록을 갱신하고 metadata를 다시 준비한다. `bootstrap/server/repo.sh`의 plan·서명 검증을 다시 거친다. 실제 업그레이드는 백업·정확한 버전 핀·변경 절차에 따라 진행하며 최초 CA 초기화나 DB 초기화를 반복하지 않는다.
+반입 패키지 교체 시에는 `bootstrap/packages/rpm/`와 검증 기록을 갱신하고 metadata를 다시 준비한다. `bootstrap/server/repo.sh`의 plan·서명 검증을 다시 거친다. 실제 업그레이드는 백업·정확한 버전 핀·변경 절차에 따라 진행하며 최초 CA 초기화나 DB 초기화를 반복하지 않는다.

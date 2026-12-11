@@ -40,7 +40,7 @@ Foreman·OpenVox의 정확한 RPM release와 DB patch는 실제 받은 파일/�
 ## 2. 서버에 올릴 파일
 
 반입 파일도 **기존 foreman-puppet/bootstrap 아래**에 넣는다. 별도의 foreman-setup 폴더는 만들지 않는다.
-Git으로 관리하는 설정 원본(config)과 실제 입력·반입 파일(local)을 분리한다.
+Git으로 관리하는 설정 원본(config)과 실제 입력(config/server.json)·반입 파일(packages)을 구분한다.
 
 ```text
 foreman-puppet/                         # 전체를 서버의 /opt/foreman-puppet 에 복사
@@ -51,12 +51,13 @@ foreman-puppet/                         # 전체를 서버의 /opt/foreman-puppe
     │   ├── foreman-install.sh         # Foreman 패키지 설치
     │   ├── ca-init.sh                 # 최초 CA 구성
     │   └── configure.sh               # 서비스 설정
-    ├── config/                        # Git으로 관리하는 패키지 목록·설정 템플릿
+    ├── config/                        # 설정 원본과 실제 입력
+    │   ├── server.json                # 내가 채울 실제 입력 — Git 제외
+    │   └── ...                        # Git으로 관리하는 패키지 목록·템플릿
     ├── examples/server-rocky9.json     # 실제 입력을 만들 때 복사할 예제
     ├── lib/                           # 실행기 내부 구현
-    └── local/                         # README 외에는 Git에서 제외
-        ├── server.json                # 내가 채울 실제 입력
-        ├── rpm-repo/                  # 관리 서버 RPM·의존성 + repodata/
+    └── packages/                      # 다운로드한 설치 재료 — README 외 Git 제외
+        ├── rpm/                       # 관리 서버 RPM·의존성 + repodata/
         ├── keys/                      # 패키지 서명 검증용 GPG 공개키
         └── manifests/                 # 버전·출처·서명·SHA256 기록
 ```
@@ -64,20 +65,20 @@ foreman-puppet/                         # 전체를 서버의 /opt/foreman-puppe
 프로젝트 루트에서 아래 폴더를 만든 뒤 받은 파일을 넣는다.
 
 ```sh
-mkdir -p bootstrap/local/rpm-repo bootstrap/local/keys bootstrap/local/manifests
+mkdir -p bootstrap/packages/rpm bootstrap/packages/keys bootstrap/packages/manifests
 ```
 
 | 받은 파일 | 넣을 곳 |
 | --- | --- |
-| Foreman·installer·Proxy·플러그인·OpenVox Server/Agent·Java와 의존성 RPM | bootstrap/local/rpm-repo/ 바로 아래 |
-| 검증한 Foreman·OpenVox GPG 공개키 | bootstrap/local/keys/foreman.asc, openvox.asc (예시 이름) |
-| SHA256SUMS·정확한 패키지 버전·출처 | bootstrap/local/manifests/ (해시 목록의 상대 경로 유지) |
+| Foreman·installer·Proxy·플러그인·OpenVox Server/Agent·Java와 의존성 RPM | bootstrap/packages/rpm/ 바로 아래 |
+| 검증한 Foreman·OpenVox GPG 공개키 | bootstrap/packages/keys/foreman.asc, openvox.asc (예시 이름) |
+| SHA256SUMS·정확한 패키지 버전·출처 | bootstrap/packages/manifests/ (해시 목록의 상대 경로 유지) |
 | 다른 OS/CPU용 Agent RPM·Ubuntu DEB | 이 관리 서버 번들과 별도 보관 |
 | openvox9-release 같은 release RPM | 외부 repo 등록용. 현재 로컬 저장소 방식에는 필수 아님 |
 
 파일명은 그대로 둔다. 관리 서버에는 Rocky 9 x86_64/noarch용 RPM만 넣고 Java도 RPM으로 준비한다.
-Git clone만으로 local의 파일이 따라오지는 않는다. 승인된 반입 경로로 별도 복사한다.
-기존 외부 rpm-repo·keys·manifests 폴더가 있으면 내용을 위 local 아래로 옮기고 입력 경로를 맞춘다.
+Git clone만으로 실제 입력·packages의 파일이 따라오지는 않는다. 승인된 반입 경로로 별도 복사한다.
+기존 local 폴더가 있으면 [이전 경로 이동 안내](packages/README.md#기존-local-폴더를-사용했다면)에 따라 파일을 옮기고 입력 경로를 맞춘다.
 기존 입력은 예제로 덮어쓰지 않는다. 등록된 file:// 경로를 바꾸면 로컬 저장소 준비 단계도 다시 실행한다.
 
 서버에서는 프로젝트 전체가 /opt/foreman-puppet에 있게 한다. server/*.sh만 떼어 복사하지 않는다.
@@ -85,10 +86,10 @@ Git clone만으로 local의 파일이 따라오지는 않는다. 승인된 반�
 ```sh
 cd /opt/foreman-puppet
 ls bootstrap/server/repo.sh
-ls bootstrap/local/rpm-repo/*.rpm
+ls bootstrap/packages/rpm/*.rpm
 ```
 
-실제 입력은 아래 5번에서 bootstrap/local/server.json으로 만든다.
+실제 입력은 아래 5번에서 bootstrap/config/server.json으로 만든다.
 내부 HTTPS용 CA 인증서·서버 인증서·개인키는 config 단계 전에 별도 보안 경로에 준비한다.
 GPG 키는 패키지 검증용이고 이 서비스 인증서와 다르다. 개인키·PAT·비밀번호는 공통 번들이나 Git에 넣지 않는다.
 Agent↔OpenVox 내장 CA와 NLB ACM도 별개다. `tls.*`에는 내부 Foreman 서비스용 파일 경로를 넣는다.
@@ -111,10 +112,10 @@ Bash·jq·GPG·OpenSSL·coreutils·util-linux·RPM·DNF 등 실행기에 필요�
 ## 4. 반입 파일 검증과 로컬 저장소
 
 1. 해시 목록 기준 경로에서 `sha256sum -c SHA256SUMS`로 무결성을 확인한다. 출처·GPG 주 지문도 별도로 대조한다.
-2. rpm-repo/repodata가 없으면 createrepo_c가 준비된 다운로드 환경/서버에서 아래를 실행한다. 맥북은 [번들 요청서](../docs/installation/MACOS_RPM_BUNDLE_AI_REQUEST.md)의 컨테이너를 사용한다.
+2. packages/rpm/repodata가 없으면 createrepo_c가 준비된 다운로드 환경/서버에서 아래를 실행한다. 맥북은 [번들 요청서](../docs/installation/MACOS_RPM_BUNDLE_AI_REQUEST.md)의 컨테이너를 사용한다.
 
 ```sh
-createrepo_c bootstrap/local/rpm-repo
+createrepo_c bootstrap/packages/rpm
 ```
 
 일반 RPM 번들 기준이다. module 패키지를 반입하면 원본 module metadata를 보존하는 방식이 필요하며 단순 재생성으로 대체하지 않는다.
@@ -127,8 +128,8 @@ installer 내부 추가 설치에는 bootstrap의 DNF 인자가 전달되지 않
 ## 5. 입력 작성
 
 ```sh
-cp -i bootstrap/examples/server-rocky9.json bootstrap/local/server.json
-chmod 600 bootstrap/local/server.json
+cp -i bootstrap/examples/server-rocky9.json bootstrap/config/server.json
+chmod 600 bootstrap/config/server.json
 ```
 
 **명령 실행 전에** 복사한 JSON을 편집한다. --config는 이 파일을 읽는 옵션이며 파일을 생성하지 않는다.
@@ -138,8 +139,8 @@ chmod 600 bootstrap/local/server.json
 | os | rocky / 9 / x86_64 유지 |
 | host_fqdn·puppet_certname | 실제 Server1의 신원. 최초 CA 구성에서는 서로 동일 |
 | foreman_fqdn·foreman_service_fqdn·puppet_fqdn·ca_fqdn | 웹·내부 연동·Agent·활성 CA의 실제 DNS 이름 |
-| repositories | mode=existing, local_id=foreman-import, local_path=local/rpm-repo 유지. enabled_ids에 이 ID와 승인 OS/DB repo ID 입력 |
-| repository_key_files | local/keys/foreman.asc·openvox.asc 등. repo.sh의 상대 경로는 bootstrap 기준 (절대 경로도 가능) |
+| repositories | mode=existing, local_id=foreman-import, local_path=packages/rpm 유지. enabled_ids에 이 ID와 승인 OS/DB repo ID 입력 |
+| repository_key_files | packages/keys/foreman.asc·openvox.asc 등. repo.sh의 상대 경로는 bootstrap 기준 (절대 경로도 가능) |
 | repository_keys | 별도 확인한 주 키의 40자리 지문. 예제 값도 실제 반입 키와 대조 |
 | package_versions | 각 RPM의 정확한 VERSION-RELEASE. 플러그인은 rubygem-foreman_puppet 키 사용 |
 | tls | 내부 서비스 CA·host cert·private key의 실제 파일 경로 |
@@ -157,7 +158,7 @@ PostgreSQL 16 AppStream 제공·기존 module/DB 충돌을 확인한다. 스크�
 bash bootstrap/server/repo.sh
 ```
 
-관리 서버의 repo/install/CA/config 명령은 모두 bootstrap/local/server.json을 기본 입력으로 읽는다. 다른 입력이면 --config 경로를 명시한다. 기존 파일은 자동 생성하거나 덮어쓰지 않는다.
+관리 서버의 repo/install/CA/config 명령은 모두 bootstrap/config/server.json을 기본 입력으로 읽는다. 다른 입력이면 --config 경로를 명시한다. 기존 파일은 자동 생성하거나 덮어쓰지 않는다.
 기본은 plan이며 아무것도 설치하지 않는다. unresolved가 비었는지 확인한 뒤 root로 적용한다.
 
 ```sh

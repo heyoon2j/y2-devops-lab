@@ -7,7 +7,7 @@ usage() {
   if [[ $action == agent-* ]]; then
     echo "Usage: $action --config INPUT.json [--apply] (default: read-only plan)"
   else
-    echo "Usage: $action [--config INPUT.json] [--apply] (default: read-only plan, bootstrap/local/server.json)"
+    echo "Usage: $action [--config INPUT.json] [--apply] (default: read-only plan, bootstrap/config/server.json)"
   fi
 }
 input=; apply=false; local_packages=false
@@ -20,7 +20,7 @@ while (($#)); do
     *) echo "Unknown argument: $1" >&2; exit 1;;
   esac
 done
-[[ -n $input || $action == agent-* ]] || input=$root/local/server.json
+[[ -n $input || $action == agent-* ]] || input=$root/config/server.json
 [[ -n $input && -f $input ]] || { usage >&2; exit 1; }
 case $action in
   *-config|ca-init)

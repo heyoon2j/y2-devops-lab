@@ -31,7 +31,8 @@ bootstrap/
 ├── agent/repo.sh / install.sh / config.sh
 ├── user-data/                           # cloud-init·직접 API 호출 Bash 함수·독립 Go 구현
 ├── examples/                            # 비밀값 없는 입력
-├── local/                               # 실제 server.json·rpm-repo·keys·manifests (Git 제외)
+├── packages/                            # 반입 rpm·keys·manifests (실제 파일 Git 제외)
+│   # 실제 입력은 config/server.json (Git 제외)
 └── lib/
     ├── local-repo.sh                    # 반입 RPM·키 검증 및 file:// repo 작성
     ├── bootstrap.sh                     # Bash+jq: 저장소·패키지 단계 및 진입점
@@ -95,8 +96,8 @@ AL2는 agent.json 대신 agent-amzn2.json 예시를 복사한다.
 ```sh
 cd /path/to/y2-devops-lab/foreman-puppet
 mkdir -p bootstrap/local
-cp bootstrap/examples/agent.json bootstrap/local/agent.json
-vi bootstrap/local/agent.json
+cp bootstrap/examples/agent.json bootstrap/config/agent.json
+vi bootstrap/config/agent.json
 ```
 
 OS·puppet_fqdn·ca_fqdn·고유 certname·코드 환경·저장소 키 지문을 입력한다. 저장소 적용 후 실제
@@ -105,9 +106,9 @@ Agent 패키지 전체 버전을 조회해 같은 파일에 기록하고, config
 
 
 ```sh
-bash bootstrap/agent/repo.sh --config bootstrap/local/agent.json
-bash bootstrap/agent/install.sh --config bootstrap/local/agent.json
-bash bootstrap/agent/config.sh --config bootstrap/local/agent.json
+bash bootstrap/agent/repo.sh --config bootstrap/config/agent.json
+bash bootstrap/agent/install.sh --config bootstrap/config/agent.json
+bash bootstrap/agent/config.sh --config bootstrap/config/agent.json
 ```
 
 Agent config는 puppet.conf만 배치한다. CSR 생성·승인·첫 apply·정기 서비스 시작은 자동 실행하지 않는다.
@@ -224,7 +225,7 @@ Temurin은 OpenJDK와 무관한 별도 Java 구현이 아니다. 공급자·패�
 기본 후보 패키지는 java-21-openjdk-headless다. 받은 OpenVox Server RPM의 Requires가 추가 JDK 패키지를 요구하면
 그 요구까지 충족한다. 공급자별 RPM 이름을 혼용하거나 --nodeps로 우회하지 않는다.
 [Rocky 공식 AppStream RPM](https://dl.rockylinux.org/pub/rocky/9/AppStream/x86_64/os/Packages/j/) 또는 승인된 사내 repo에서
-정확한 Java 21 버전과 의존성을 준비하고, 다른 제품과 같은 rpm-repo/에 넣는다. 별도 tar.gz를 중복 운영하지 않는다.
+정확한 Java 21 버전과 의존성을 준비하고, 다른 제품과 같은 packages/rpm/에 넣는다. 별도 tar.gz를 중복 운영하지 않는다.
 
 DNF로 버전·서명을 검증해 설치한 후 rpm -ql로 실제 bin/java 경로를 확인한다.
 Rocky의 /etc/sysconfig/puppetserver에 JAVA_BIN을 해당 경로로 지정하고 기존 JVM 옵션은 보존한다.

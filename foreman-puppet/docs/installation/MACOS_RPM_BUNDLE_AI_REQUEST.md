@@ -1,6 +1,6 @@
 # AI 작업 요청: 맥북에서 Rocky 9 x86_64용 RPM 번들 만들기
 
-관리 서버의 최종 반입 위치는 `foreman-puppet/bootstrap/local/`이다. 번들 출력의 RPM·repodata는 `local/rpm-repo/`, GPG 공개키는 `local/keys/`, 검증 기록은 `local/manifests/`로 배치한다. 다른 OS/CPU용 Agent 번들은 분리한다. 입력 작성과 `server/repo.sh` 실행 순서는 [설치 시작 안내](../../bootstrap/README.md)를 따른다.
+관리 서버의 최종 반입 위치는 `foreman-puppet/bootstrap/packages/`이다. 번들 출력의 RPM·repodata는 `packages/rpm/`, GPG 공개키는 `packages/keys/`, 검증 기록은 `packages/manifests/`로 배치한다. 다른 OS/CPU용 Agent 번들은 분리한다. 입력 작성과 `server/repo.sh` 실행 순서는 [설치 시작 안내](../../bootstrap/README.md)를 따른다.
 
 아래 요청을 AI에게 전달하고 이 문서 또는 내용을 함께 제공하세요.
 이 문서는 작업 요청서이며, 실행 완료한 다운로드 스크립트나 검증 보고서가 아닙니다.
