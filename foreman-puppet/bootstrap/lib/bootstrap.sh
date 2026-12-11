@@ -3,6 +3,8 @@
 set -euo pipefail
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 action=${1:-}; shift || true
+# Management repository entry points only prepare imported RPMs.
+case $action in foreman-repo|openvox-repo) exec bash "$root/lib/local-repo.sh" "$@";; esac
 usage() {
   if [[ $action == agent-* ]]; then
     echo "Usage: $action --config INPUT.json [--apply] (default: read-only plan)"
@@ -30,7 +32,7 @@ case $action in
     args=("$root/lib/configure.rb" "$action" --config "$input")
     if $apply; then args+=(--apply); fi
     exec "$ruby_bin" "${args[@]}";;
-  foreman-repo|openvox-repo|agent-repo|foreman-install|openvox-install|agent-install) ;;
+  agent-repo|foreman-install|openvox-install|agent-install) ;;
   *) echo 'Unknown stage' >&2; exit 1;;
 esac
 command -v jq >/dev/null || { echo 'jq is required for repository/package stages' >&2; exit 1; }
@@ -76,7 +78,7 @@ if $local_packages; then
   fi
 fi
 if [[ $action == *-repo ]]; then
-  product=openvox; [[ $action != foreman-repo ]] || product=foreman
+  product=openvox
   fingerprint=$(get ".repository_keys.$product")
   [[ $fingerprint =~ ^[A-F0-9]{40}$ ]] || error "Set valid repository_keys.$product primary fingerprint"
   series=9; [[ $os_id/$os_version != amzn/2 ]] || series=8
@@ -84,34 +86,18 @@ if [[ $action == *-repo ]]; then
   key_file=$(get ".repository_key_files.$product")
   [[ -z $key_file || $key_file =~ ^/[A-Za-z0-9_./-]+$ ]] || error 'Key file must be an absolute path'
   key_url=https://apt.voxpupuli.org/GPG-KEY-openvox.pub
-  [[ $product != foreman ]] || key_url=https://deb.theforeman.org/foreman.asc
   family=el; [[ $os_id != amzn ]] || family=amazon
   if [[ $os_id == ubuntu ]]; then
-    source=config/repos/apt/$product.sources.tmpl
+    source=config/agent/repos/$product.sources.tmpl
     destination=/etc/apt/sources.list.d/$product-bootstrap.sources
     rpm=false
   else
-    source=config/repos/yum/$product.repo.tmpl
+    source=config/agent/repos/$product.repo.tmpl
     destination=/etc/yum.repos.d/$product-bootstrap.repo
     key_url=https://yum.voxpupuli.org/GPG-KEY-openvox.pub
-    if [[ $product == foreman ]]; then
-      key_url=$(get .repositories.foreman.key_url)
-      [[ -n $key_file || $key_url =~ ^https://[^[:space:]]+$ ]] || error 'Set Foreman RPM key_url or local repository_key_files.foreman'
-    fi
     rpm=true
   fi
   content=$(cat "$root/$source")
-  if [[ $rpm == true && $product == foreman ]]; then
-    baseurl=$(get .repositories.foreman.baseurl)
-    plugins_baseurl=$(get .repositories.foreman.plugins_baseurl)
-    if [[ $repo_mode == managed ]]; then
-      for url in "$baseurl" "$plugins_baseurl"; do
-        [[ $url =~ ^https://[^[:space:]]+$ || $url =~ ^file:///[A-Za-z0-9_./-]+$ ]] || error 'Set approved Foreman and plugin RPM baseurls (https:// or file:///)'
-      done
-    fi
-    content=${content//\{\{baseurl\}\}/$baseurl}
-    content=${content//\{\{plugins_baseurl\}\}/$plugins_baseurl}
-  fi
   if [[ $repo_mode == existing && -z $key_file ]]; then error "Existing repos require local repository_key_files.$product"; fi
   content=${content//\{\{key_path\}\}/$key_path}
   content=${content//\{\{series\}\}/$series}

@@ -44,7 +44,7 @@ wrappers.each do |path|
   check(system('bash', '-n', path), "Bash syntax: #{path}")
   check(system('bash', path, '--help', out: File::NULL), "Help failed: #{path}")
 end
-%w[foreman-repo openvox-repo foreman-install openvox-install foreman-config openvox-config ca-init agent-repo agent-install agent-config].each do |action|
+%w[foreman-install openvox-install foreman-config openvox-config ca-init agent-repo agent-install agent-config].each do |action|
   plan = shell_plan(action, fixture(agent: action.start_with?('agent-')))
   check(plan['mode'] == 'plan' && plan['unresolved'].empty?, "Invalid plan #{action}: #{plan['unresolved']}")
 end
@@ -130,18 +130,13 @@ rocky['package_versions'].delete('postgresql-16')
 rocky['package_versions'].merge!('rubygem-foreman_puppet' => '10.0.0-1.el9', 'postgresql-server' => '16.4-1.el9')
 rocky['repositories'] = { 'mode' => 'existing', 'enabled_ids' => %w[baseos appstream imported-products] }
 rocky['repository_key_files'] = { 'foreman' => '/opt/import/foreman.asc', 'openvox' => '/opt/import/openvox.asc' }
-%w[foreman-repo openvox-repo foreman-install openvox-install].each do |action|
+%w[foreman-install openvox-install].each do |action|
   plan = shell_plan(action, rocky)
   check(plan['unresolved'].empty?, "Rocky RPM plan rejected #{action}: #{plan['unresolved']}")
-  if action.end_with?('-repo')
-    check(plan['operations'].map { |op| op['type'] } == ['key'], 'Existing mode must preserve repository files')
-    check(plan['operations'][0]['local_file'].start_with?('/opt/import/'), 'Offline key not selected')
-  else
     op = plan['operations'][0]
     check(op['repository_args'].include?('--disablerepo=*') && op['repository_args'].include?('--enablerepo=imported-products'), 'Repo allowlist missing')
     check(op['repository_args'].include?('--setopt=imported-products.gpgcheck=1'), 'RPM signatures disabled')
     check(op['pins'].key?('rubygem-foreman_puppet') && !op['pins'].key?('postgresql-16'), 'Debian package leaked into Rocky plan') if action == 'foreman-install'
-  end
 end
 %w[foreman-config openvox-config ca-init].each do |action|
   plan = Bootstrap::Plan.new(rocky, action).build
@@ -157,9 +152,7 @@ managed = Marshal.load(Marshal.dump(rocky))
 managed['repositories'] = { 'mode' => 'managed', 'foreman' => {
   'baseurl' => 'file:///opt/import/foreman', 'plugins_baseurl' => 'file:///opt/import/plugins' } }
 repo = shell_plan('foreman-repo', managed)
-check(repo['unresolved'].empty?, 'Managed Foreman RPM repo rejected')
-content = repo['operations'].find { |op| op['type'] == 'file' }['content']
-check(content.include?('[foreman-bootstrap]') && content.include?('[foreman-plugins-bootstrap]') && !content.include?('openvox'), 'Foreman repo incorrectly selected OpenVox template')
+check(!repo['unresolved'].empty?, 'Legacy external Foreman repository mode accepted')
 arm_server = Marshal.load(Marshal.dump(rocky)); arm_server['os']['architecture'] = 'aarch64'
 check(!shell_plan('foreman-install', arm_server)['unresolved'].empty?, 'ARM management server accepted')
 check(!Bootstrap::Plan.new(arm_server, 'openvox-config').build.errors.empty?, 'ARM management config accepted')

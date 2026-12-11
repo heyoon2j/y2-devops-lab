@@ -14,8 +14,7 @@
 ```text
 bootstrap/
 ├── config/
-│   ├── repos/apt/                       # Ubuntu deb822 .sources 원본
-│   ├── repos/yum/                       # Rocky/Amazon Linux .repo 원본
+│   ├── agent/repos/                     # 대상 Agent용 APT/YUM 저장소 원본
 │   ├── server/foreman.answers.yaml.tmpl  # 내부 HTTPS·로컬 PostgreSQL
 │   ├── server/openvox.answers.yaml.tmpl  # 내장 CA·Compiler·Proxy·연동
 │   ├── agent/puppet.conf.tmpl            # Agent 접속·실행 설정, 인증서는 기본 SSL 경로
@@ -40,7 +39,7 @@ bootstrap/
 
 **Python/PyYAML은 사용하지 않는다.** 초기 repo/install에는 Bash·jq·curl·GnuPG·OpenSSL·coreutils(timeout)·
 flock·OS 패키지 관리자가 필요하다. 이 도구는 이미지/초기 준비에서 설치한다.
-관리 서버의 공개 repo 진입점은 반입 RPM 저장소만 준비하며 install은 file:// 제품 경로를 사용한다. config/repos의 외부 템플릿은 Agent/이전 입력 내부 호환용이며 현재 관리 서버 순서에서는 읽지 않는다.
+관리 서버의 공개 repo 진입점은 반입 RPM 저장소만 준비하며 install은 file:// 제품 경로를 사용한다. Agent의 APT/YUM 원본은 config/agent/repos에 둔다. 사용하지 않는 Foreman 외부 저장소 템플릿은 제거했다.
 
 config/ca-init는 먼저 설치한 openvox-agent의 /opt/puppetlabs/puppet/bin/ruby를 사용한다.
 시스템 Ruby가 있으면 대체 실행도 가능하지만 대상 노드에 별도 Ruby 버전 관리 체계를 만들지 않는다.

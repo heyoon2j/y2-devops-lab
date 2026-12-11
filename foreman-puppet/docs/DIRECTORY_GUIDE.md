@@ -26,10 +26,8 @@ foreman-puppet/
 │   │   │   ├── openvox-server.json # OpenVox Server와 Agent 목록
 │   │   │   └── openvox-agent.json  # 대상 Agent 목록
 │   │   ├── versions.json          # 선택한 제품 버전 기준
-│   │   ├── repos/apt/             # Agent/이전 입력용 APT 저장소 템플릿
-│   │   ├── repos/yum/             # Agent/이전 입력용 RPM 저장소 템플릿
 │   │   ├── server/                # Foreman·OpenVox installer 설정 템플릿
-│   │   └── agent/                 # puppet.conf 템플릿
+│   │   └── agent/                 # puppet.conf 템플릿 + repos/의 Agent APT/YUM 원본
 │   └── lib/                        # 스크립트가 함께 사용하는 구현
 │
 ├── manifests/site.pp               # ② Puppet 환경의 시작점. 실제 Role은 Foreman ENC가 배정
@@ -95,4 +93,4 @@ Foreman의 Role 배정 → 해당 Role이 Profile 선택
 
 처음 구축할 때는 [설치 시작 안내](../bootstrap/README.md), 설치 후에는 [운영·관리 안내](operations/README.md)를 보면 된다.
 
-현재 관리 서버는 packages의 다운로드 RPM을 사용한다. server/foreman-repo.sh·openvox-repo.sh도 server/repo.sh로 연결되며 config/repos 템플릿은 사용하지 않는다. server의 설치·CA·설정 명령은 config/server.json을 기본으로 읽는다.
+현재 관리 서버는 packages의 다운로드 RPM을 사용한다. server/foreman-repo.sh·openvox-repo.sh도 server/repo.sh로 연결되며 config/repos는 제거했다. Agent 저장소 템플릿은 config/agent/repos에 있다. server의 설치·CA·설정 명령은 config/server.json을 기본으로 읽는다.

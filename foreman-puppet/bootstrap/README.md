@@ -171,7 +171,7 @@ bash bootstrap/server/repo.sh --apply
 OS/Java RPM은 승인된 OS 키도 RPM 키 DB에 준비해야 한다. 별도 서명자가 있으면 승인된 키를 먼저 검증·등록한다.
 
 기존 foreman-repo.sh/openvox-repo.sh도 이제 repo.sh로 연결된다. 둘 다 실행할 필요 없이 repo.sh 한 번만 사용한다.
-config/repos 템플릿은 현재 관리 서버 설치에 사용하지 않는다. Agent/이전 입력의 내부 호환 코드로 보존한다.
+미사용 Foreman 저장소 템플릿과 config/repos 디렉터리는 제거했다. Agent 저장소 템플릿은 config/agent/repos에만 둔다.
 관리 서버 install 명령은 Rocky 9 x86_64·existing 모드·반입 저장소 metadata를 요구하며 제품 저장소 주소를 file://로 고정한다.
 enabled_ids에 별도로 넣은 OS/DB 저장소는 승인된 내부 저장소인지 확인한다.
 
