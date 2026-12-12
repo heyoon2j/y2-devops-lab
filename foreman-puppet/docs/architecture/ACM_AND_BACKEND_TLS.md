@@ -9,7 +9,7 @@ RDS 이전 후 Server2를 추가할 때 접속 이름/포트를 유지한다. 1�
 | 웹·PAT 등록 API | foreman_fqdn:443 | TLS 443 + ACM → TCP 80 (HTTP) | 클라이언트는 ACM 발급 체인 검증 |
 | ENC·Facts·Report·Proxy→Foreman | foreman_service_fqdn:7443 | TCP 7443 → TCP 443 | backend까지 TLS 그대로 전달, 서비스 인증서 인증 |
 | Agent Catalog/파일/Report | puppet_fqdn:8140 | TCP 8140 → TCP 8140 | OpenVox 내장 CA의 노드 인증서 |
-| 인증서 발급·승인·갱신·폐기 | ca_fqdn:8140 | 초기 CA 담당 Server1 직접 | 내장 CA, 최초 지문·수동 승인 |
+| 인증서 발급·승인·갱신·폐기 | ca_fqdn:28140 | NLB28140 → 활성 CA:8140 | 내장 CA, 최초 지문·수동 승인 |
 | Foreman→Smart Proxy | 각 host_fqdn:8443 | 해당 Proxy 직접 | 내부 서비스 CA·고유 인증서·인가 |
 
 7443는 **NLB listener 포트**다. EC2에는 기존 Foreman HTTPS 443이 받으며 별도 7443 서버를 띄우지 않는다.
@@ -26,8 +26,9 @@ flowchart LR
     P -->|"ENC / Facts / Report\nforeman_service_fqdn:7443"| L
     S["Smart Proxy"] -->|"Foreman 연동:7443"| L
     F -->|"해당 서버:8443"| S
-    S -->|"해당 서버 Puppet API:8140"| P
-    A -.->|"ca_fqdn:8140"| C["서버1 단일 Active CA"]
+    S -->|"CA/Puppet API:28140"| L
+    A -.->|"ca_fqdn:28140"| L
+    L -.->|"CA TG:8140"| C["서버1 단일 Active CA"]
 ```
 
 ## 왜 7443를 1단계부터 두는가
@@ -43,7 +44,7 @@ Server1이 7443를 호출해 NLB가 Server1:443으로 돌려보내는 경로가 
 서비스 TCP Target Group의 preserve_client_ip.enabled=false를 설정하고 그 경로를 실기로 검증한다.
 Proxy Protocol v2는 활성화하지 않는다. NLB가 이 TCP 경로의 TLS를 종료하지 않으므로 클라이언트 인증서는 유지된다.
 7443는 관리 서버에서만 접근하도록 NLB SG를 제한한다. backend 80/443은 NLB SG에서만 허용하고,
-8443은 Foreman 관리 서버, CA 8140은 필요한 노드/관리 경로만 허용한다.
+8443은 Foreman 관리 서버, NLB28140은 필요한 노드/관리 경로만 허용하고 backend8140은 NLB SG로 제한한다.
 
 ## 인증서와 설정
 
@@ -94,7 +95,7 @@ Compiler의 TCP 8140 검사는 프로세스 가용성만 본다. HA 전에 JRuby
 | RDS 또는 모든 Foreman 장애 | 설정 분류/Report 저장에 공통 장애. NLB에 보낼 정상 앱이 없어 DB/앱 복구 필요; fail-open이 서비스를 정상화하지 않음 |
 
 3단계 예시는 같은 DB·코드·플러그인/비밀값·인증 신뢰와 정상 대상·health 설정·충분한 잔여 용량이 있는 조건이다.
-CA 복구는 기존 CA 상태 승계·fencing·DNS 전환 절차를 따른다. [장애 대응](../operations/FAILURE_RUNBOOK.md)을 참조한다.
+CA 복구는 기존 CA 상태 승계·fencing·CA 타겟그룹 전환 절차를 따른다. [장애 대응](../operations/FAILURE_RUNBOOK.md)을 참조한다.
 
 근거:
 - [NLB listener](https://docs.aws.amazon.com/elasticloadbalancing/latest/network/load-balancer-listeners.html)

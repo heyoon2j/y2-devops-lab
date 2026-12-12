@@ -2,7 +2,7 @@
 
 개발·운영에 각각 internal NLB를 생성한다. 아래는 AWS 콘솔/구현에 사용할 계획이며 AWS 리소스 생성 코드는 아니다.
 현재 값은 [계획 YAML](../architecture/dev-plan.yaml)에 기록한다. 1단계에는 모든 TG에 Server1만 등록하고,
-RDS 전환 후 3단계에 Server2를 추가한다. CA는 단일 활성 서버를 유지한다.
+RDS 전환 후 3단계에 일반 서비스 TG에 Server2를 추가한다. CA TG에는 활성 CA 한 대만 둔다. CA는 단일 활성 서버를 유지한다.
 
 ## Listener와 Target Group
 
@@ -11,8 +11,9 @@ RDS 전환 후 3단계에 Server2를 추가한다. CA는 단일 활성 서버를
 | TLS 443 | foreman-web | TCP 80 | NLB에 ACM, backend HTTP | TCP traffic-port (80) |
 | TCP 7443 | foreman-service | TCP 443 | NLB 없음, 서버의 내부 서비스 인증서 | TCP traffic-port (443) |
 | TCP 8140 | openvox-agent | TCP 8140 | NLB 없음, Agent·서버의 OpenVox CA 인증서 | TCP traffic-port (8140) |
+| TCP 28140 | openvox-ca | TCP 8140 | NLB 없음, 내장 CA mTLS 통과 | TCP traffic-port (8140) |
 
-세 TG의 target type은 instance, 대상 포트는 표와 같다. Listener의 기본 동작은 해당 TG로 forward한다.
+네 TG의 target type은 instance, 대상 포트는 표와 같다. Listener의 기본 동작은 해당 TG로 forward한다.
 TCP Listener도 실제 애플리케이션 통신은 TLS/mTLS다. NLB는 이 TLS를 종료하지 않는다.
 웹 TLS Listener에는 ACM ARN과 조직이 승인한 TLS 1.2 이상 보안 정책을 지정한다.
 NLB 443은 승인된 웹/API 클라이언트에 개방한다는 의미이며 인터넷 공개 NLB를 의미하지 않는다.
@@ -32,13 +33,13 @@ NLB 443은 승인된 웹/API 클라이언트에 개방한다는 의미이며 인
 
 | 위치 | inbound 허용 |
 | --- | --- |
-| NLB SG | 443: 승인된 사용자·user-data 실행 노드, 7443: 관리 서버, 8140: 관리 대상 노드 네트워크 |
+| NLB SG | 443: 승인된 사용자·user-data 실행 노드, 7443: 관리 서버, 8140: 관리 대상 노드 네트워크, 28140: 노드·관리 서버 |
 | EC2 SG | NLB SG를 소스로 80·443·8140 허용 |
 | 각 Smart Proxy EC2 SG | Foreman 관리 서버에서 해당 서버 8443 허용 |
-| 활성 CA EC2 SG | 승인된 노드·관리 서버에서 CA 직접 연결용 8140 허용 |
+| 활성 CA EC2 SG | CA TG도 NLB SG에서 내부 8140으로 연결. 서버의 28140 inbound는 불필요 |
 
 NLB SG outbound도 TG/health 대상 80·443·8140을 허용한다. EC2 SG는 NLB SG를 참조해 직접 우회 접근을 제한한다.
-CA 8140의 직접 허용은 CA 역할을 맡은 서버에만 둔다. 로컬 DB 5432는 NLB로 노출하지 않는다.
+정상 CA 경로는 NLB:28140이며 클라이언트의 직접 8140 우회 허용은 기본 경로로 두지 않는다. 로컬 DB 5432는 NLB로 노출하지 않는다.
 각 SG 참조 가능 여부와 AWS/GCP/KC 간 라우팅·CIDR·방화벽은 실제 네트워크에서 확인한다.
 22는 Puppet 적용용으로 필요하지 않으며 SSH 관리가 필요한 경우 별도 승인 경로로 제한한다.
 
@@ -63,14 +64,26 @@ CA 8140의 직접 허용은 CA 역할을 맡은 서버에만 둔다. 로컬 DB 5
 
 backend HTTP 구간은 평문이다. 해당 구간까지 암호화가 필요해지면 웹 TG를 TLS 443으로 되돌리는 별도 결정이 필요하다.
 
-## NLB로 분산하지 않는 경로
+## CA 전용 타겟그룹과 직접 Proxy 경로
 
-- `ca_fqdn:8140 → 활성 CA Server1`: 발급·갱신. Server2는 같은 CA를 신뢰하는 고유 인증서를 사용한다.
-- `host_fqdn:8443 → 해당 Smart Proxy`: Foreman이 지정한 Proxy를 직접 호출한다.
-- CA의 서명용 개인키는 활성 CA와 안전한 백업에만 두며 NLB나 각 Compiler에 복제하지 않는다.
+공통 서비스 DNS는 `foreman.zootopia.test.internal`이며 웹443·내부7443·Agent8140·CA28140에 같은 DNS를 사용한다.
+28140은 프로젝트에서 선택한 NLB CA 접속 포트이며 OpenVox 기본 포트나 표준 CA 포트가 아니다.
+외부 CA 요청은 `ca_fqdn:28140 → openvox-ca TG → 활성 CA:8140`으로 TCP passthrough한다. 추가 NLB/NIC는 필요 없다.
+첫 단계에는 Compiler TG와 CA TG 모두 Server1을 등록하지만, 이중화 단계의 Compiler TG는 두 대, CA TG는 활성 한 대만 둔다.
+CA health check의 포트는 backend 8140이며 28140으로 하지 않는다. TCP 성공만으로 CA 상태 복원/승계 완료를 판단하지 않는다.
+NLB 28140은 TLS listener로 종료하지 않고 내장 CA 인증서 인증을 유지한다. 같은 서버로 반환되는 Proxy의 NLB hairpin도 검증한다.
+Agent와 관리 서버는 ca_server·ca_port를 사용하고, Smart Proxy의 Puppet CA HTTP API는 puppet_url=https://ca_fqdn:28140을 사용한다.
+이 값은 Proxy의 Puppet API에도 사용되므로 현재 공동 배치된 활성 CA의 Puppet API 접근·클래스 조회도 확인한다. CA를 전용 호스트로 분리할 때는 Proxy 기능 배치도 검토한다.
+
+장애 시 기존 CA 차단 → CA 상태 복구·승계 → 발급/CRL/Proxy 검증 → CA TG 대상만 변경한다. DNS와 Compiler TG는 유지한다.
+CA TG에 대기 서버를 미리 활성 대상으로 함께 등록하지 않는다. NLB는 CA 상태 동기화나 안전한 자동 승격을 제공하지 않는다.
+`host_fqdn:8443 → 해당 Smart Proxy`는 Foreman이 직접 호출한다.
+CA 서명용 개인키는 활성 CA와 보호된 백업에만 두며 NLB나 각 Compiler에 복제하지 않는다.
 
 인증서·장애 예시는 [ACM과 내부 TLS](../architecture/ACM_AND_BACKEND_TLS.md), 복구 절차는 [장애 대응](../operations/FAILURE_RUNBOOK.md)을 참조한다.
 
 근거: [AWS NLB Listener](https://docs.aws.amazon.com/elasticloadbalancing/latest/network/load-balancer-listeners.html),
 [NLB SG](https://docs.aws.amazon.com/elasticloadbalancing/latest/network/load-balancer-security-groups.html),
 [TG 속성](https://docs.aws.amazon.com/elasticloadbalancing/latest/network/edit-target-group-attributes.html).
+
+설정 매개변수 근거: [puppet 모듈의 ca_port](https://github.com/theforeman/puppet-puppet/blob/master/manifests/init.pp), [Smart Proxy CA HTTP API의 puppet_url](https://github.com/theforeman/puppet-foreman_proxy/blob/master/templates/puppetca_http_api.yml.erb). 실제 설치할 모듈 버전에서도 옵션과 API 접근을 대조한다.

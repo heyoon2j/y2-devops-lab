@@ -52,7 +52,7 @@ sha256sum SHA256SUMS
 | packages.manifest_sha256 | 승인한 SHA256SUMS 자체의 SHA256 |
 | package_versions.openvox-agent | 반입 패키지의 정확한 VERSION-RELEASE. AL2는 8.33.0, 나머지는 9.4.0 기준 |
 | repository_key_files.openvox·repository_keys.openvox | RPM일 때만 필요한 로컬 공개키 경로·40자리 주 지문 |
-| puppet_fqdn·ca_fqdn·certname·puppet_environment | 실제 접속 주소·노드 신원·코드 환경 |
+| puppet_fqdn·ca_fqdn·ca_port·certname·puppet_environment | 공통 서비스 DNS·CA28140·노드 신원·코드 환경 |
 | puppet_ca_fingerprint | 별도 신뢰 경로로 확인한 내장 CA SHA256 지문 |
 
 ```sh
@@ -143,3 +143,5 @@ JAVA_BIN 경로 재확인 → OpenVox 재시작 → 실제 JVM·Catalog/Report �
 지원이 확인되면 Java25를 병행 설치 → JAVA_BIN을 실제25 경로로 변경 → 서비스 재시작·검증한다.
 문제가 있으면 유지한21로 경로를 되돌려 재시작한다. 패치 downgrade는 이전 RPM·의존성·호환성 검증이 필요하며 DNF history만으로 보장되지 않는다.
 Foreman/플러그인 DB 마이그레이션은 Java/RPM 롤백과 별개이므로 DB·설정·CA 백업과 복원 절차를 따른다.
+
+CA 외부 포트는 ca_port=28140이며 NLB에서 backend8140으로 전달한다. server.json과 agent.json 모두 같은 값을 사용한다. 서버의 28140 서비스를 새로 띄우지 않는다. Smart Proxy puppet_url도 공통DNS:28140으로 설정한다.

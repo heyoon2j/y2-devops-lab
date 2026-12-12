@@ -138,7 +138,8 @@ chmod 600 bootstrap/config/server.json
 | --- | --- |
 | os | rocky / 9 / x86_64 유지 |
 | host_fqdn·puppet_certname | 실제 Server1의 신원. 최초 CA 구성에서는 서로 동일 |
-| foreman_fqdn·foreman_service_fqdn·puppet_fqdn·ca_fqdn | 웹·내부 연동·Agent·활성 CA의 실제 DNS 이름 |
+| foreman_fqdn·foreman_service_fqdn·puppet_fqdn·ca_fqdn | 공통 foreman.zootopia.test.internal 사용. 경로는 NLB listener/TG로 분리 |
+| ca_port | 28140 — NLB CA listener. backend는8140 유지 |
 | repositories | mode=existing, local_id=foreman-import, local_path=packages/rpm 유지. enabled_ids에 이 ID와 승인 OS/DB repo ID 입력 |
 | repository_key_files | packages/keys/foreman.asc·openvox.asc 등. repo.sh의 상대 경로는 bootstrap 기준 (절대 경로도 가능) |
 | repository_keys | 별도 확인한 주 키의 40자리 지문. 예제 값도 실제 반입 키와 대조 |
@@ -230,7 +231,7 @@ installer 재실행 뒤에도 JAVA_BIN이 유지되는지 확인한다. 현재 �
 
 - Foreman 웹 로그인·DB 연결·Smart Proxy의 Puppet/CA 기능 확인
 - 웹 NLB TLS443→HTTP80의 HTTPS 인식·프록시 헤더·리다이렉트 검증. 현재 자동 설정 미완료
-- 내부 TCP7443→HTTPS443의 인증서·ENC/Facts/Report, Agent TCP8140, CA 전용8140 경로 검증
+- 내부 TCP7443→HTTPS443의 인증서·ENC/Facts/Report, Agent TCP8140, CA 전용28140→서버8140 경로 검증
 - 테스트 Agent 1대 등록 → CSR 확인/승인 → 실제 첫 적용 → Report 확인 → 두 번째 무변경 성공
 - 정기 Agent 실행과 분산 설정은 별도 활성화·검증. 등록 성공/포트 health만으로 설치 완료 처리하지 않음
 - 코드 배포 commit·전체 패키지/Java 빌드·설정·DB/CA 백업과 복구 기준 기록

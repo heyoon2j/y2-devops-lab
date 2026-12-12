@@ -26,7 +26,7 @@
     "host_cert": null,
     "host_key": null
   },
-  "ca_fqdn": null,
+  "ca_fqdn": "foreman.zootopia.test.internal",
   "ca_mode": "internal_primary",
   "foreman_service_fqdn": "foreman.zootopia.test.internal",
   "repositories": {
@@ -40,5 +40,6 @@
   "repository_key_files": {
     "foreman": "packages/keys/foreman.asc",
     "openvox": "packages/keys/openvox.asc"
-  }
+  },
+  "ca_port": 28140
 }

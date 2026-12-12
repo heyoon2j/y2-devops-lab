@@ -16,7 +16,7 @@
 | --- | --- | --- | --- |
 | Foreman 웹/PAT API | TLS 443, ACM 인증서 | TCP 80, HTTP | Server1 한 대, 3단계 두 대 |
 | Puppet Agent | TCP 8140 | TCP 8140, 내장 CA mTLS | Server1 한 대, 3단계 두 대 |
-| CA | 별도 CA DNS 8140 | 일반 Compiler pool과 분리 | 단일 Active CA |
+| CA | 공통 DNS TCP28140 | CA 전용 TCP8140 TG | 단일 Active CA |
 | ENC/Facts/Report·Proxy→Foreman | foreman_service_fqdn:7443 | 별도 TCP 443 TG | Server1 → 3단계 Server1/2 |
 | Foreman→각 Proxy | host_fqdn:8443 직접 | NLB 우회 | Proxy별 고유 주소 |
 
@@ -27,9 +27,8 @@ Puppet/Proxy의 인증서 인증 경로를 웹/PAT listener로 바꾸지 않는�
 1단계부터 관리 서버가 자신을 대상으로 하는 NLB 7443를 호출하므로 해당 TCP TG의 client IP preservation을 끈다.
 인증서 신원은 TLS로 유지하고 실제 동일 서버 반환·교차 AZ 연결을 검증한다. Proxy Protocol v2는 backend가 준비되지 않으면 켜지 않는다.
 
-CA는 초기에는 Controller의 별도 사설 DNS endpoint로 둘 수 있다. 이후 HA를 정할 때
-전용 LB 또는 장애 전환 경로를 설계한다. CA 이름을 Compiler NLB의 같은 8140 listener로
-무조건 보내면 CA 기능을 끈 Compiler에 요청이 갈 수 있으므로 별도 설계 없이 재사용하지 않는다.
+CA는 공통 DNS의 별도 NLB listener TCP28140 → CA 전용 TG:8140을 사용한다. Compiler listener 8140과 포트로 구분한다.
+기존 CA 차단·상태 복구·검증 후 CA TG 대상만 변경한다. DNS나 Compiler TG를 바꾸지 않는다.
 현재 NLB/target group/CA 경로를 실제 생성한 것은 아니다.
 
 ```mermaid

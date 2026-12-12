@@ -201,6 +201,19 @@ end
 check(!Bootstrap::Plan.new(fixture(agent: true).merge('puppet_ca_fingerprint' => nil), 'agent-config').build.errors.empty?, 'Missing CA anchor accepted')
 check(!Bootstrap::Plan.new(fixture(agent: true).merge('puppet_environment' => 'sandbox'), 'agent-config').build.errors.empty?, 'Sandbox must remain TODO')
 
+check(agent.operations.first[:content].include?('ca_port = 28140'), 'Agent CA port missing')
+shared = fixture
+%w[foreman_fqdn foreman_service_fqdn puppet_fqdn ca_fqdn].each { |key| shared[key] = 'foreman.zootopia.test.internal' }
+shared['ca_port'] = 28140
+shared_plan = Bootstrap::Plan.new(shared, 'openvox-config').build
+check(shared_plan.errors.empty?, 'Shared DNS with distinct CA port rejected')
+shared_overlay = shared_plan.operations.first[:answers_overlay]
+check(shared_overlay['puppet']['ca_port'] == 28140, 'Server CA client port missing')
+check(shared_overlay['foreman_proxy']['puppet_url'] == 'https://foreman.zootopia.test.internal:28140', 'Proxy CA API bypasses CA target group')
+[0, 65536, '28140', "28140\n"].each do |value|
+  check(!Bootstrap::Plan.new(shared.merge('ca_port' => value), 'openvox-config').build.errors.empty?, 'Invalid server CA port accepted')
+  check(!Bootstrap::Plan.new(fixture(agent: true).merge('ca_port' => value), 'agent-config').build.errors.empty?, 'Invalid Agent CA port accepted')
+end
 server = Bootstrap::Plan.new(fixture, 'openvox-config').build
 check(server.errors.empty?, server.errors.join('; '))
 overlay = server.operations.first[:answers_overlay]
@@ -238,10 +251,12 @@ end
 # with client URLs: TLS web listener to HTTP backend, TCP service/compiler passthrough.
 topology = Bootstrap.yaml(File.read(File.expand_path('../docs/architecture/dev-plan.yaml', __dir__)))
 listeners = topology.fetch('load_balancer').fetch('listeners').to_h { |item| [item.fetch('port'), item] }
-check(listeners.keys.sort == [443, 7443, 8140], 'Three-port NLB plan missing')
+check(listeners.keys.sort == [443, 7443, 8140, 28140], 'Four-port NLB plan missing')
 check(listeners[443].values_at('protocol', 'target_protocol', 'target_port') == ['TLS', 'TCP', 80], 'Web TLS offload plan mismatch')
 check(listeners[7443].values_at('protocol', 'target_protocol', 'target_port', 'preserve_client_ip_enabled') == ['TCP', 'TCP', 443, false], '7443 passthrough/hairpin plan mismatch')
 check(listeners[8140].values_at('protocol', 'target_protocol', 'target_port') == ['TCP', 'TCP', 8140], 'Agent passthrough plan mismatch')
+check(listeners[28140].values_at('protocol', 'target_protocol', 'target_port', 'active_targets') == ['TCP', 'TCP', 8140, ['server1']], 'Single-active CA passthrough plan mismatch')
+check(listeners[28140]['target_group'] != listeners[8140]['target_group'], 'CA routed into Compiler pool')
 check(Bootstrap::Plan.new(fixture, 'foreman-config').build.operations == server.operations, 'Config aliases diverged')
 check(!Bootstrap::Plan.new(fixture.merge('ca_mode' => 'external'), 'openvox-config').build.errors.empty?, 'Implicit PKI migration accepted')
 init = Bootstrap::Plan.new(fixture, 'ca-init').build
@@ -331,7 +346,7 @@ Dir.mktmpdir do |dir|
     'getent' => <<~SH,
       case "$2" in
         foreman.dev.internal|puppet.dev.internal|foreman-svc.dev.internal) echo "${TEST_SERVICE_IP:-10.1.0.99} STREAM $2" ;;
-        ca.dev.internal) echo "${TEST_CA_IP:-10.1.0.10} STREAM $2" ;;
+        ca.dev.internal) echo "${TEST_CA_IP:-10.1.0.99} STREAM $2" ;;
         *) echo "10.1.0.10 STREAM $2" ;;
       esac
     SH
@@ -341,13 +356,13 @@ Dir.mktmpdir do |dir|
   args = %w[mgmt.dev.internal foreman.dev.internal puppet.dev.internal ca.dev.internal foreman-svc.dev.internal]
   env = { 'PATH' => dir + ':' + ENV.fetch('PATH') }
   out, = Open3.capture3(env, 'bash', script, *args)
-  check(out.include?('PASS Host/CA DNS reaches this VM: mgmt.dev.internal') &&
-        out.include?('PASS Host/CA DNS reaches this VM: ca.dev.internal') &&
+  check(out.include?('PASS Host DNS reaches this VM: mgmt.dev.internal') &&
+        out.include?('PASS Service DNS resolves off-VM; confirm NLB alias separately: ca.dev.internal') &&
         out.include?('PASS Service DNS resolves off-VM; confirm NLB alias separately: foreman.dev.internal') &&
         out.include?('PASS Service DNS resolves off-VM; confirm NLB alias separately: foreman-svc.dev.internal'), 'NLB DNS roles rejected')
   out, = Open3.capture3(env.merge('TEST_SERVICE_IP' => '10.1.0.10'), 'bash', script, *args)
   check(out.include?('FAIL Service DNS bypasses NLB'), 'Direct service DNS accepted as NLB')
-  out, = Open3.capture3(env.merge('TEST_CA_IP' => '10.1.0.99'), 'bash', script, *args)
-  check(out.include?('FAIL Host/CA DNS does not resolve to this VM: ca.dev.internal'), 'CA DNS incorrectly pooled')
+  out, = Open3.capture3(env.merge('TEST_CA_IP' => '10.1.0.10'), 'bash', script, *args)
+  check(out.include?('FAIL Service DNS bypasses NLB'), 'CA DNS bypasses selected CA listener')
 end
 puts 'Passed: 7 wrappers; all stages plan-only; 7 OS x 2 architectures; exact pins; internal CA/manual approval/trust anchor; native templates; merge/guards; timeout; NLB/backend TLS and DNS roles.'

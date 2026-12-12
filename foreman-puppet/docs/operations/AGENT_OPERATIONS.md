@@ -17,7 +17,7 @@
 ## SSH 포트가 필요한가
 
 Puppet Agent는 노드에서 NLB의 TCP 8140으로 연결해 Catalog를 받아 적용하고 Report를 전송한다.
-발급/갱신은 별도 CA endpoint의 TCP 8140을 사용한다. 응답을 위한 연결은 같은 세션으로 돌아오므로
+발급/갱신은 공통 서비스 DNS의 CA 전용 TCP 28140 listener를 사용하며 서버 내부 포트는 8140이다. 응답을 위한 연결은 같은 세션으로 돌아오므로
 Puppet 적용용으로 노드의 inbound 22/8140을 새로 열지 않는다(라우팅·방화벽·stateful SG는 별도 확인).
 SSH로 초기 설치/관리하거나 SSH 기반 Foreman Remote Execution을 선택한 경우에만 대상 22가 필요하다.
 cloud-init/user-data로 Agent를 설치하면 그 설치를 위한 SSH도 필수는 아니다.
@@ -27,7 +27,7 @@ cloud-init/user-data로 Agent를 설치하면 그 설치를 위한 SSH도 필수
 ## 접속과 노드 신원
 
 - `server`: 실제 Compiler EC2 이름 대신 Puppet LB의 논리 DNS 이름
-- `ca_server`: Compiler pool과 분리된 CA endpoint. 외부 CA 직접 발급 모델이면 별도 절차 적용
+- `ca_server`: 공통 서비스 DNS. `ca_port=28140`으로 단일 활성 CA 타겟그룹에 연결한다.
 - `certname`: 인스턴스 수명 주기에 맞춘 고유하고 안정적인 노드 신원. 이미지에 복제된 개인키 사용 금지
 - `environment`: 개발 `development`, 운영 `production`. Foreman ENC 분류와 일치
 - `report_server`: 특별한 Report 경로를 설계하지 않으면 기본값 사용. Foreman URL로 임의 변경하지 않음

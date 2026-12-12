@@ -232,7 +232,7 @@ CA Active/Standby 상태 복구가 구현되기 전에는 신규 등록까지 �
 
 상세 설계는 [관리 서버 구성](SERVER_TOPOLOGY.md), [LB와 확장](LB_AND_SCALING.md)을 참고한다.
 
-서버·LB·DB·인증 장애 및 CA 서버 1 장애 시 수동 승계·DNS 전환·복귀는 [장애 대응](../operations/FAILURE_RUNBOOK.md)을 따른다.
+서버·LB·DB·인증 장애 및 CA 서버 1 장애 시 수동 승계·CA 타겟그룹 전환·복귀는 [장애 대응](../operations/FAILURE_RUNBOOK.md)을 따른다.
 내장 CA와 백업 기반 수동 복구가 이 절차의 대상이다. 최초 CA 설정은 bootstrap에 반영했지만 실제 복구·Server2 설정은 별도 구현/검증이 필요하다.
 
 웹/API는 NLB ACM → 서버 내부 HTTPS, ENC/Facts/Report·Proxy→Foreman은 1단계부터 NLB TCP 7443를 사용한다.

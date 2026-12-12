@@ -5,7 +5,7 @@ export LC_ALL=C
 usage() {
   cat <<'HELP'
 Usage: bash scripts/server-preflight.sh HOST_FQDN FOREMAN_FQDN PUPPET_FQDN CA_FQDN FOREMAN_SERVICE_FQDN
-Checks Rocky 9 x86_64: HOST/CA resolve locally, FOREMAN/PUPPET/SERVICE via NLB.
+Checks Rocky 9 x86_64: HOST resolves locally; FOREMAN/PUPPET/CA/SERVICE resolve via NLB (CA listener 28140).
 Reads OS/resources/DNS/listening ports only; does not install or change anything.
 Exit 0: checks passed (review WARN/manual items); 1: failed check; 2: invalid input.
 HELP
@@ -55,8 +55,8 @@ for name in "$@"; do
       [[ $address == "$local_ip" ]] && matched=true
     done <<< "$local_ips"
   done <<< "$addresses"
-  if [[ $name == "$1" || $name == "$4" ]]; then
-    if [[ $matched == true ]]; then pass "Host/CA DNS reaches this VM: $name"; else fail "Host/CA DNS does not resolve to this VM: $name"; fi
+  if [[ $name == "$1" ]]; then
+    if [[ $matched == true ]]; then pass "Host DNS reaches this VM: $name"; else fail "Host DNS does not resolve to this VM: $name"; fi
   else
     if [[ $matched == true ]]; then fail "Service DNS bypasses NLB and points to this VM: $name"; else pass "Service DNS resolves off-VM; confirm NLB alias separately: $name"; fi
   fi
@@ -69,7 +69,7 @@ for port in 80 443 8140 8443 5432; do
     pass "Port $port not already listening"
   fi
 done
-warn 'NLB-only 7443 must forward TCP to backend 443; do not start a local 7443 service'
+warn 'NLB-only 7443 forwards TCP to backend 443; CA 28140 forwards TCP to the single active CA backend 8140. No local 7443/28140 service.'
 warn 'Manual: dedicated VM, time sync, forward/PTR DNS, SG/routes from Agent, repository access, PKI/SAN, backup destination'
 warn 'This checks local IPv4 only; it does not verify inbound access, AWS resources, package compatibility or TLS'
 printf 'Failed checks: %s\n' "$failures"

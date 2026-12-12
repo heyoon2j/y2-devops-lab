@@ -30,7 +30,8 @@ flowchart LR
     P -->|"ENC / Facts / Report:7443"| L
     S -->|"Foreman 연동:7443"| L
     L -->|"내부 서비스 TCP 7443 → TCP 443"| F
-    A -.->|"별도 CA DNS:8140"| C["Server1: 단일 Active CA"]
+    A -.->|"CA TCP 28140"| L
+    L -.->|"CA 전용 TG → 8140"| C["Server1: 단일 Active CA"]
 ```
 
 NLB를 처음부터 두되 Target Group에는 Server1 한 대만 등록한다. LB가 있어도 Server1과
@@ -39,9 +40,9 @@ NLB를 처음부터 두되 Target Group에는 Server1 한 대만 등록한다. L
 - 웹/API는 NLB TLS 443(ACM) → TCP target 80 (HTTP), Agent는 TCP 8140 passthrough로 분리한다.
 - ENC/Facts/Report·Proxy→Foreman은 foreman_service_fqdn:7443의 TCP passthrough로 연결한다. [ACM/내부 TLS](../architecture/ACM_AND_BACKEND_TLS.md)를 따른다.
 - 7443의 TCP Target Group은 client IP preservation을 끄고 관리 서버만 접근하도록 제한한다.
-- CA 전용 DNS는 Server1 사설 주소를 가리키며 일반 Compiler 풀과 분리한다.
+- CA는 공통 NLB의 TCP28140 → 활성 CA:8140으로 연결하며 일반 Compiler TG와 분리한다.
 - NLB 동일 대상 hairpin·cross-zone·SG·TLS SAN·내부 API 연동을 [LB 설계](../architecture/LB_AND_SCALING.md)대로 검증한다.
-- VM에 OS 패키지로 직접 설치한다. 실제 관리 서버 전환 목표는 Rocky Linux 9 x86_64이며, 현재 Ubuntu 설치 예제와 다르므로 지원 조합·패키지 검증부터 수행한다.
+- VM에 OS 패키지로 직접 설치한다. 실제 관리 서버 전환 목표는 Rocky Linux 9 x86_64이며, 관리 서버는 Rocky 9 x86_64로 통일했으므로 지원 조합·패키지 검증부터 수행한다.
 - 8 vCPU·32 GiB RAM·100 GiB SSD는 시작 후보이고 확정 성능이 아니다. JVM·DB·디스크·Report 부하를 측정한다.
 - 로컬 DB는 같은 EC2의 Foreman만 사용한다. 외부 Agent에 DB 포트를 열지 않는다.
 - 로컬 DB·CA·비밀값의 복구 가능한 백업을 EC2 밖에 보관한다.
@@ -51,10 +52,10 @@ NLB를 처음부터 두되 Target Group에는 Server1 한 대만 등록한다. L
 
 | 이름 예시 | 1단계 | 2단계 | 3단계 |
 | --- | --- | --- | --- |
-| foreman-dev.example.internal | 개발 NLB 443, Server1 | 유지 | Server2를 같은 TG에 추가 |
-| foreman-svc-dev.example.internal | 같은 NLB TCP 7443, Server1 | 유지 | Foreman 서비스 TG에 Server2 추가 |
-| puppet-dev.example.internal | 개발 NLB 8140, Server1 | 유지 | Server2를 같은 TG에 추가 |
-| puppet-ca-dev.example.internal | CA 담당 Server1 | 유지 | 수동 승계 후 검증된 CA 서버로 DNS 전환 |
+| foreman.zootopia.test.internal:443 | 개발 NLB 443, Server1 | 유지 | Server2를 같은 TG에 추가 |
+| foreman.zootopia.test.internal:7443 | 같은 NLB TCP 7443, Server1 | 유지 | Foreman 서비스 TG에 Server2 추가 |
+| foreman.zootopia.test.internal:8140 | 개발 NLB 8140, Server1 | 유지 | Server2를 같은 TG에 추가 |
+| 공통 서비스 DNS:28140 | CA TG → Server1:8140 | 유지 | 수동 승계·검증 후 CA TG 대상만 전환 |
 | Foreman DB 연결 | 로컬 PostgreSQL | RDS 쓰기 endpoint | 같은 환경의 두 Foreman이 같은 RDS 사용 |
 | Puppet 코드 | 검증 commit | 동일 commit 유지 | 두 Compiler에 동일 commit 배포 |
 
@@ -113,7 +114,7 @@ RDS에 새 쓰기를 받기 전에는 검증 실패 시 기존 로컬 DB로 복�
 2. Foreman 암호화/세션 비밀값과 코드·모듈·Hiera commit은 일치시킨다. 서버별 certname/개인키는 고유하게 유지한다.
 3. DB 스키마 초기화/업그레이드는 한 곳에서만 수행한다. Smart Proxy도 고유 주소로 각각 등록한다.
 4. Server2의 TLS·ENC·Class·Catalog·CRL·Report를 확인한 뒤 기존 NLB TG에 편입한다.
-5. CA는 단일 Active를 유지한다. 외부 백업·상태 공백 대조·fencing·서버 2 수동 복구/DNS 전환을
+5. CA는 단일 Active를 유지한다. 외부 백업·상태 공백 대조·fencing·서버 2 수동 복구/CA 타겟그룹 전환을
    [장애 대응](../operations/FAILURE_RUNBOOK.md)에 따라 리허설한다. 두 CA 동시 발급이나 자동 HA를 가정하지 않는다.
 6. EC2 한 대 중단·N-1 부하·DB 복원/장애 전환·CA 장애·신규 등록을 시험한다.
    RDS Single-AZ면 DB 단일 장애점이 남는다. CA 복구 시간·RPO도 별도로 기록한다.

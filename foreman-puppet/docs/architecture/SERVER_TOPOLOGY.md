@@ -116,7 +116,7 @@ Redis/작업 실행 계층은 선택한 플러그인이 요구하면 별도 관�
 | 출발지 → 목적지 | TCP 포트 | 외부 개방 범위 |
 | --- | --- | --- |
 | 운영자/등록 자동화 → Foreman | 443 | 승인된 관리 경로와 대상 노드의 등록 경로 |
-| Agent → Puppet Server/CA | 기본 8140 | 승인된 대상 노드 네트워크 |
+| Agent → Puppet Server/CA | 일반 8140 / CA 28140 → 내부8140 | 승인된 대상 노드 네트워크 |
 | Foreman → Smart Proxy | 기본 8443 | 개발은 동일 VM 내부, 운영은 필요한 관리 서버만 |
 | 두 Foreman EC2 → RDS PostgreSQL | 기본 5432 | RDS SG는 승인된 Foreman 서버 경로만 허용 |
 | 운영자/설치 자동화 → 관리 VM SSH | 실제 SSH 포트 | 승인된 관리 경로만 |

@@ -10,7 +10,7 @@ Katello를 추가할 경우 동일한 HA 구조가 지원된다고 가정하지 
 ## 최신 장애 대응 방향
 
 2026-11-24 기준, Foreman 웹/API는 NLB ACM → HTTP backend 80, 내부 서비스는 별도 인증서와 NLB TCP 7443,
-Agent는 내장 CA의 TCP passthrough를 사용한다. [ACM/내부 TLS](ACM_AND_BACKEND_TLS.md)를 따른다. 내장 CA는 서버 1 단일 실행·외부 백업, 장애 시 서버 2로 수동 복구·DNS 전환한다.
+Agent는 내장 CA의 TCP passthrough를 사용한다. [ACM/내부 TLS](ACM_AND_BACKEND_TLS.md)를 따른다. 내장 CA는 서버 1 단일 실행·외부 백업, 장애 시 서버 2로 수동 복구·CA 타겟그룹 전환한다.
 세부 절차와 현재 구현의 차이는 [장애 대응](../operations/FAILURE_RUNBOOK.md)에 정리했다.
 아래 사내 CA 직접 발급/위임 제안은 이전 설계 대안이다. 내장 CA에 그대로 적용된다고 가정하지 않는다.
 현재 bootstrap은 최초 Server1의 명시적 내장 CA 초기화·구성을 지원한다. 백업·복구·Server2 전환 자동화와 실제 설치 검증은 후속 작업이다.
@@ -21,7 +21,7 @@ Agent는 내장 CA의 TCP passthrough를 사용한다. [ACM/내부 TLS](ACM_AND_
 | --- | --- | --- |
 | 1. 최초 구축 | 개발·운영 각각 LB + Server1 + 로컬 PostgreSQL 16 | 등록·TLS·Facts·ENC·Catalog·멱등성·백업 |
 | 2. DB 분리 | 각 환경의 로컬 DB → RDS PostgreSQL 16, 기존 LB+Server1 유지 | 일관된 이전·복구·백업/PITR |
-| 3. 서버 이중화 | 각 환경의 다른 AZ에 Server2 추가, CA는 단일 Active+수동 복구부터 검증 | N-1·DB/CA 장애·DNS 전환·복귀 |
+| 3. 서버 이중화 | 각 환경의 다른 AZ에 Server2 추가, CA는 단일 Active+수동 복구부터 검증 | N-1·DB/CA 장애·CA 타겟그룹 전환·복귀 |
 
 관리 EC2 2대와 관리 대상 Agent 노드는 별도다. 서버 2대와 LB 외에도 DB·CA·키·작업 계층의
 장애 대응을 구성해야 하며 아직 실제 HA가 검증된 상태는 아니다.
@@ -39,7 +39,7 @@ Agent는 내장 CA의 TCP passthrough를 사용한다. [ACM/내부 TLS](ACM_AND_
 ```
 
 처음부터 Foreman·Puppet·CA에 각각 논리 DNS 이름을 정한다. Foreman/Puppet은 NLB를,
-최초 host/CA 이름은 Server1을 가리킨다. 이후 운영 LB/CA endpoint에는 운영용 이름을 사용한다.
+host 이름은 Server1 사설 IP를, CA 이름은 공통 NLB를 가리키고 ca_port=28140을 사용한다. 이후 운영 LB/CA endpoint에는 운영용 이름을 사용한다.
 개발·운영의 CA 키와 Agent 인증서는 별도로 관리하고, 개발 CA 개인키를 운영에 복제하지 않는다.
 사내 Root CA는 공통이어도 별도 발급 CA와 허용 정책으로 개발·운영 신원을 구분한다.
 
@@ -61,7 +61,7 @@ Agent↔OpenVox Server는 내장 CA가 발급한 노드별 인증서로 상호 �
 bootstrap은 autosign=false로 시작한다. 인증서 승인과 첫 Agent 실행을 자동으로 수행하지 않는다.
 서버/Agent 인증서·개인키는 고유하게 유지하고 사내 CA 자료와 내장 CA 자료를 서로 덮어쓰지 않는다.
 CA 만료·갱신·폐기·백업과 CRL 반영을 검증한다. 자동 갱신 활성화는 후속 검증 대상이다.
-내장 CA는 단일 Active이고 3단계 Server2 추가 시 수동 상태 복구/DNS 전환부터 리허설한다.
+내장 CA는 단일 Active이고 3단계 Server2 추가 시 수동 상태 복구/CA 타겟그룹 전환부터 리허설한다.
 [설치 절차](../../bootstrap/README.md), [장애 대응](../operations/FAILURE_RUNBOOK.md)을 함께 따른다.
 
 사내 CA 직접 발급이나 중간 CA 위임은 기술적 대안이지만 현재 설치 기본값이 아니다.
@@ -157,7 +157,7 @@ CA 키·체인 외에도 서명 인증서, CSR, serial, inventory, CRL 등 선�
 ### Puppet LB와 인증서
 
 - Agent의 `server`는 `puppet.example.internal` 같은 안정적인 LB 이름을 사용한다.
-- `ca_server`는 `puppet-ca.example.internal` 같은 CA endpoint를 별도로 사용한다.
+- `ca_server`는 공통 서비스 DNS를 사용하고 `ca_port=28140`으로 Compiler 풀과 분리한다.
 - 각 Compiler는 자기 certname과 개인키를 유지한다. Agent가 사용하는 LB 이름을
   각 Compiler 서버 인증서의 SAN에 포함한다.
 - L4 LB에서 TLS를 통과시켜 Compiler가 Agent 인증서를 직접 검증하도록 구성한다.

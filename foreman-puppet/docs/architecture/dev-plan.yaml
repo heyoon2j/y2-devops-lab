@@ -13,16 +13,17 @@ host:
   version: "9"
   architecture: x86_64
   platform_validation: pending_rpm_support_and_installer_port
-  fqdn: null
+  fqdn: server1.test.internal
   private_ip: null
   proposed_vcpu: 8
   proposed_memory_gib: 32
   proposed_disk_gib: 100
 endpoints:
-  foreman_fqdn: null
-  foreman_service_fqdn: null # Same NLB, TCP 7443, end-to-end service certificates.
-  puppet_fqdn: null
-  ca_fqdn: null
+  foreman_fqdn: foreman.zootopia.test.internal
+  foreman_service_fqdn: foreman.zootopia.test.internal # Same NLB, TCP 7443, end-to-end service certificates.
+  puppet_fqdn: foreman.zootopia.test.internal
+  ca_fqdn: foreman.zootopia.test.internal
+  ca_port: 28140
 load_balancer:
   enabled: true
   type: internal_nlb
@@ -54,6 +55,17 @@ load_balancer:
       preserve_client_ip_enabled: false
       proxy_protocol_v2_enabled: false
       health_check: {protocol: TCP, port: traffic-port, interval_seconds: 30, healthy_threshold: 3, unhealthy_threshold: 3}
+    - port: 28140
+      target_group: openvox_ca
+      protocol: TCP
+      target_protocol: TCP
+      target_port: 8140 # External CA port only; no local 28140 listener.
+      active_targets: [server1] # Exactly one active CA, even after Compiler scale-out.
+      failover: manual_after_fencing_restore_and_validation
+      preserve_client_ip_enabled: false
+      proxy_protocol_v2_enabled: false
+      allowed_clients: managed_nodes_and_management_servers
+      health_check: {protocol: TCP, port: traffic-port, interval_seconds: 30, healthy_threshold: 3, unhealthy_threshold: 3}
   target_type: instance
   scheme: internal
   ip_address_type: ipv4
@@ -64,17 +76,18 @@ load_balancer:
       web_443: approved_ui_and_registration_clients
       service_7443: management_servers_only
       agent_8140: managed_node_networks
+      ca_28140: managed_nodes_and_management_servers
     instance_ingress_from_nlb_sg: [80, 443, 8140]
     direct_ingress:
       proxy_8443: foreman_management_servers_only
-      ca_8140: approved_nodes_and_management_servers_on_active_ca_only
   backend_http_offload:
     status: requires_foreman_version_validation_before_apply
     port: 80
     public_url_scheme: https
     forwarded_proto: set_https_at_backend_http_vhost
     clear_untrusted_client_certificate_headers: true
-  ca_uses_separate_dns: true
+  ca_uses_separate_dns: false
+  ca_uses_separate_target_group: true
   foreman_readiness:
     protocol: HTTP
     port: 80

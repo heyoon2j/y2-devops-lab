@@ -10,6 +10,7 @@ puppet:
   - '{{puppet_fqdn}}'
   - '{{ca_fqdn}}'
   ca_server: '{{ca_fqdn}}'
+  ca_port: {{ca_port}}
   runmode: none
   server_certname: '{{puppet_certname}}'
   client_certname: '{{puppet_certname}}'
@@ -36,7 +37,8 @@ foreman_proxy:
   puppet: true
   puppetca: true
   puppetca_provider: puppetca_http_api
-  puppet_url: https://{{host_fqdn}}:8140
+  # Puppet CA HTTP API uses the single-active CA target group through TCP passthrough.
+  puppet_url: https://{{ca_fqdn}}:{{ca_port}}
   puppet_ssl_ca: /etc/puppetlabs/puppet/ssl/certs/ca.pem
   puppet_ssl_cert: '/etc/puppetlabs/puppet/ssl/certs/{{puppet_certname}}.pem'
   puppet_ssl_key: '/etc/puppetlabs/puppet/ssl/private_keys/{{puppet_certname}}.pem'

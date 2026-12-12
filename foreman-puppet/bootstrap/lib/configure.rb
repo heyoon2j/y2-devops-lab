@@ -132,6 +132,15 @@ module Bootstrap
       errors << "Replace example hostname: #{key}" if value.end_with?('.example.internal', '.example.com', '.invalid')
       value
     end
+    def ca_port
+      value = get('ca_port')
+      value = 28140 if value.nil?
+      unless value.is_a?(Integer) && (1..65535).cover?(value)
+        errors << 'Set ca_port to an integer between 1 and 65535'
+        return 28140
+      end
+      value
+    end
     def platform
       id, version, arch = get('os.id'), get('os.version'), get('os.architecture')
       allowed = { 'ubuntu' => %w[22.04 24.04 26.04], 'rocky' => %w[8 9], 'amzn' => %w[2 2023] }
@@ -154,6 +163,7 @@ module Bootstrap
     def values
       result = {}
       %w[host_fqdn foreman_fqdn foreman_service_fqdn puppet_fqdn puppet_certname ca_fqdn].each { |key| result[key] = host(key) }
+      result['ca_port'] = ca_port
       result
     end
     def build
@@ -163,11 +173,11 @@ module Bootstrap
         errors << 'Environment must be development or production' unless %w[development production].include?(env)
         %w[deploy_env team dr_site tls].each { |key| errors << "Remove legacy #{key}; central parameters/internal CA are used" if cfg.key?(key) }
         fingerprint = need('puppet_ca_fingerprint', /\A(?:[A-Fa-f0-9]{2}:){31}[A-Fa-f0-9]{2}\z/)
-        v = { 'puppet_fqdn' => host('puppet_fqdn'), 'ca_fqdn' => host('ca_fqdn'), 'certname' => host('certname'), 'puppet_environment' => env }
+        v = { 'puppet_fqdn' => host('puppet_fqdn'), 'ca_fqdn' => host('ca_fqdn'), 'certname' => host('certname'), 'puppet_environment' => env, 'ca_port' => ca_port }
         text = render('agent/puppet.conf.tmpl', v)
         settings = Bootstrap.ini(text)
         raise 'Agent template must contain only [main]' unless settings.keys == ['main']
-        { 'server' => v['puppet_fqdn'], 'ca_server' => v['ca_fqdn'], 'certname' => v['certname'], 'environment' => env,
+        { 'server' => v['puppet_fqdn'], 'ca_server' => v['ca_fqdn'], 'ca_port' => v['ca_port'].to_s, 'certname' => v['certname'], 'environment' => env,
           'waitforcert' => '0', 'usecacheonfailure' => 'false', 'certificate_revocation' => 'chain' }.each do |key, value|
           errors << "Required Agent setting: #{key}" unless settings['main'][key] == value
         end
@@ -202,9 +212,10 @@ module Bootstrap
           end
           required = { 'puppet' => { 'server' => true, 'server_ca' => true, 'autosign' => false, 'manage_packages' => false,
                                      'client_package' => 'openvox-agent', 'server_package' => 'openvox-server',
+                                     'ca_server' => v['ca_fqdn'], 'ca_port' => v['ca_port'],
                                      'server_foreman_url' => 'https://' + v['foreman_service_fqdn'] + ':7443' },
                        'foreman' => { 'db_manage' => true, 'ssl' => true, 'server_port' => 80, 'server_ssl_port' => 443, 'server_ssl_verify_client' => 'optional' },
-                       'foreman_proxy' => { 'puppetca' => true, 'foreman_base_url' => 'https://' + v['foreman_service_fqdn'] + ':7443' } }
+                       'foreman_proxy' => { 'puppetca' => true, 'puppet_url' => 'https://' + v['ca_fqdn'] + ':' + v['ca_port'].to_s, 'foreman_base_url' => 'https://' + v['foreman_service_fqdn'] + ':7443' } }
           required.each do |mod, entries|
             entries.each { |key, value| errors << "Required answers setting: #{mod}.#{key}" unless overlay.fetch(mod, {})[key] == value }
           end

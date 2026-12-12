@@ -78,13 +78,13 @@ Server1 전체 장애이면 정상 Foreman2/Puppet2가 신규 연결을 받고, 
 | --- | --- | --- |
 | foreman-dev.example.internal:443 | NLB → Foreman 1/2 | 정상 서버 2 사용. 공용 DB 등 의존성 정상 전제 |
 | puppet-dev.example.internal:8140 | NLB → Compiler 1/2 | 기존 Agent는 서버 2로 Catalog/Facts/Report 처리 |
-| puppet-ca-dev.example.internal:8140 | 사설 DNS → CA 서버 1 | CA 승계 검증 후 DNS를 서버 2로 전환 |
+| foreman.zootopia.test.internal:28140 | NLB CA TG → 활성 CA1:8140 | CA 승계 검증 후 CA TG를 CA2:8140으로 전환 |
 
 위 도메인은 예시다. 운영은 별도의 운영용 도메인을 사용한다.
 CA는 Compiler NLB의 일반 풀에 넣지 않는다. DNS만 바꿔서는 CA 상태·서비스·인증서가 복구되지 않는다.
 CA 중단 중 신규 인증서 발급·승인·갱신·폐기는 중단된다. 유효한 인증서로 기존 Catalog 통신을
 지속하려면 Foreman/DB·코드·Server TLS·CRL 등의 의존성이 정상이어야 한다.
-CA 전용 주소만 바꾸며 Agent의 server/ca_server 설정은 유지한다.
+CA 전용 TG 대상만 바꾸며 Agent의 server/ca_server/ca_port=28140 설정과 공통 DNS는 유지한다.
 
 개발·운영 1단계는 각각 LB + Server1 + 로컬 DB다. LB가 있어도 정상 백엔드가 없으면 서비스할 수 없다. 이 서버가 중단되면 전체 기능이 중단되므로
 대체 서버에 DB·Foreman 설정/비밀값·코드·인증 자료까지 복구해야 한다. CA만 복구해서 완료로 보지 않는다.
@@ -96,7 +96,7 @@ CA 전용 주소만 바꾸며 Agent의 server/ca_server 설정은 유지한다.
 | --- | --- |
 | 장애 대응 담당·변경 기록 위치 | 미정 |
 | 서버 1/2의 인스턴스 ID·AZ·관리 주소 | 미정 |
-| Foreman/Puppet/CA 도메인·DNS zone·기존 레코드·TTL | 미정 |
+| Foreman/Puppet/CA 도메인·DNS zone·기존 레코드·TTL | 개발 공통 foreman.zootopia.test.internal, CA port28140. zone·TTL은 별도 확인 |
 | CA 서버 2 전환 시 도메인을 수용하는 서버 인증서 SAN | 실측 필요 |
 | OpenVox Server/Agent 전체 패키지 revision·설정 버전 | 실측 필요 |
 | cadir / ssldir / 서비스 사용자·그룹·권한 | 설치 후 확인 |
@@ -138,7 +138,7 @@ infra_* 등 실제 존재하는 상태를 모두 포함한다. 파일 목록을 
 
 ```sh
 date -u
-dig +noall +answer puppet-ca-dev.example.internal
+dig +noall +answer foreman.zootopia.test.internal
 systemctl status puppetserver --no-pager
 openssl x509 -in /etc/puppetlabs/puppetserver/ca/ca_crt.pem -noout -subject -issuer -dates -fingerprint -sha256
 ```
@@ -181,18 +181,15 @@ openssl x509 -in /etc/puppetlabs/puppetserver/ca/ca_crt.pem -noout -subject -iss
 Compiler 1/2의 CRL 배포·갱신 경로도 확인한다. CA 상태를 복원했다고 다른 Compiler의 CRL이
 자동으로 최신화된다고 가정하지 않는다.
 
-## 4. CA DNS 전환
+## 4. CA 타겟그룹 전환
 
-1. CA 전용 DNS 레코드의 현재 값·TTL·변경 시각을 기록한다.
-2. 복원·검증된 서버 2의 사설 주소로 puppet-ca-dev.example.internal을 변경한다.
-   Foreman/Puppet NLB 도메인은 변경하지 않는다. CA 이름을 일반 Compiler 풀로 보내지 않는다.
-3. 각 CSP의 대표 노드에서 권한 DNS와 실제 사용하는 resolver 결과를 확인한다.
-   기존 TTL·로컬/중간 캐시 때문에 즉시 전환되지 않을 수 있다. 이전 CA 서버는 계속 차단한다.
-4. Foreman의 CA Smart Proxy 연결도 검증한다. CA 담당이 바뀌었다면 호스트/Host Group의
-   CA Proxy 연결 및 Proxy 측 CA endpoint가 옛 서버를 가리키지 않도록 조정한다.
-   Agent의 DNS만 바꿔도 Foreman 서명 UI까지 자동 전환된다고 가정하지 않는다.
-5. 모든 Agent의 ca_server가 이 논리 이름을 사용하는지 확인한다. 서버 1의 실제 호스트 이름으로
-   고정한 노드는 별도 정정 대상이다.
+1. NLB TCP28140 listener가 가리키는 CA TG·기존 활성 target·port8140·대상 AZ와 변경 시각을 기록한다.
+2. 기존 CA가 차단됐고 새 CA 상태가 복구·검증됐는지 확인한다. 포트 health만으로 승격하지 않는다.
+3. CA TG의 기존 대상을 제거하고 검증된 새 CA 서버:8140만 등록한다. drain/기존 연결도 확인하며 두 CA가 동시에 발급하지 않게 한다.
+4. 공통 서비스 DNS·28140 listener·일반 Compiler TG는 유지한다. CA 클라이언트를 Compiler의 일반8140 listener로 보내지 않는다.
+5. 각 CSP 대표 노드의 ca_server·ca_port=28140 및 CSR/발급·갱신·폐기 경로를 확인한다.
+6. Foreman CA Smart Proxy 연결·Proxy의 puppet_url=https://공통DNS:28140·클래스/API 접근을 검증한다.
+   호스트/Host Group의 Proxy 배치도 대조하며 Agent만 성공했다고 Foreman 승인 UI까지 성공으로 판단하지 않는다.
 
 ## 5. 복구 완료 검증
 

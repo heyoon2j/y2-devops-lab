@@ -232,14 +232,14 @@ NLB Listener·Target Group·SG 설정은 [NLB 설정](../installation/NLB_CONFIG
 | 출발지 → 목적지 | 기본 TCP 포트 | 용도 |
 | --- | --- | --- |
 | 노드 → Foreman | 443 | HTTPS 등록 |
-| 노드 → Puppet Server / CA | 8140 | 인증서 요청, Facts, Catalog, Report |
+| 노드 → Puppet Server / CA | 일반8140 / CA28140→내부8140 | 인증서 요청, Facts, Catalog, Report |
 | Puppet/Proxy → Foreman 서비스 | 7443 | NLB TCP → backend 443으로 ENC/Facts/Report mTLS 유지 |
 | Foreman → Smart Proxy | 일반적으로 8443 | 활성화한 Puppet/CA 관리 기능. 실제 배포 설정에 맞춰 제한 |
 
 노드와 관리 서버의 DNS, 시간 동기화, TLS 신뢰 체인을 준비한다.
 Agent 패키지 저장소 및 코드 배포 경로의 네트워크 허용은 별도로 구성한다.
 기본 흐름은 Agent의 아웃바운드 연결이며 미등록 서버의 네트워크 스캔을 요구하지 않는다.
-Puppet 설정 적용을 위해 대상 노드의 inbound TCP 22 또는 8140을 열 필요는 없다. Agent가 NLB/CA의 8140으로 접속한다.
+Puppet 설정 적용을 위해 대상 노드의 inbound TCP 22 또는 8140을 열 필요는 없다. Agent가 NLB의 8140(일반)·28140(CA)으로 접속한다.
 SSH로 Agent를 설치/관리하거나 SSH 기반 Remote Execution을 별도로 사용할 때만 대상 TCP 22가 필요하다.
 user-data 등록은 노드에서 Foreman의 443을 호출하며, 7443은 관리 서버 간 연동용이다.
 Foreman에서 실행을 유도하는 Remote Execution은 선택 기능이며 별도 연결·인증이 필요하다.
@@ -269,7 +269,7 @@ Foreman에서 실행을 유도하는 Remote Execution은 선택 기능이며 별
 초기 코드는 Puppet 8.10.0에서 Catalog 컴파일로 검증했다.
 실제 Foreman 연동, Agent 적용과 멱등성 검증은 아직 수행하지 않았다.
 
-서버·LB·DB·인증·CA 장애 시 복구·DNS 전환·복귀 절차는 [장애 대응](../operations/FAILURE_RUNBOOK.md)을 따른다.
+서버·LB·DB·인증·CA 장애 시 복구·CA 타겟그룹 전환·복귀 절차는 [장애 대응](../operations/FAILURE_RUNBOOK.md)을 따른다.
 최초 Server1의 내장 CA 구성은 bootstrap에 반영했고 백업·승계 자동화와 실서버 검증은 후속 작업이다.
 
 ## 추후 TODO
