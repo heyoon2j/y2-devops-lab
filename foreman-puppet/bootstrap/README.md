@@ -144,7 +144,8 @@ chmod 600 bootstrap/config/server.json
 | repository_key_files | packages/keys/foreman.asc·openvox.asc 등. repo.sh의 상대 경로는 bootstrap 기준 (절대 경로도 가능) |
 | repository_keys | 별도 확인한 주 키의 40자리 지문. 예제 값도 실제 반입 키와 대조 |
 | package_versions | 각 RPM의 정확한 VERSION-RELEASE. 플러그인은 rubygem-foreman_puppet 키 사용 |
-| service_tls_paths | 내부 인증서 사본의 디렉터리. 기본 foreman_directory=/etc/pki/tls, proxy_directory=/etc/foreman-proxy |
+| service_tls_paths | 실제 적용되는 내부 인증서 사본 디렉터리. 기본 foreman_directory=/etc/pki/tls, proxy_directory=/etc/foreman-proxy |
+| directory_reference | 참고용 서비스별 Linux 기본 경로. 스크립트가 읽지 않으며 수정해도 설치 경로를 바꾸지 않음 |
 | ca_mode | 최초 Server1은 internal_primary 유지 |
 
 null/빈 목록은 필요한 단계의 apply를 막는다. 내장 CA/서버 인증서는 ca-init 단계에서 생성되며 configure 전에 반드시 준비돼야 한다.

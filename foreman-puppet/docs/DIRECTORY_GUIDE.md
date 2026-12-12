@@ -104,3 +104,5 @@ Agent는 외부 repo를 등록하지 않고 번들의 RPM/DEB를 직접 설치�
 설치는 [설치 시작 안내](../bootstrap/README.md), 이후 작업은 [운영·관리 안내](operations/README.md)를 따른다.
 
 실제 리눅스 설치·설정·로그·인증서·DB 경로는 [서비스별 리눅스 경로](operations/LINUX_PATHS.md)를 따른다. 저장소의 폴더와 설치된 서비스 경로를 구분한다.
+
+server.json의 directory_reference는 Linux 기본 경로를 확인하는 참고 목록이다. 스크립트가 적용하는 경로 설정은 repositories.local_path·repository_key_files·service_tls_paths이며 참고 목록과 구분한다.
