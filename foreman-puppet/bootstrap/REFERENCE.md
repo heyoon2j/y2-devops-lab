@@ -1,0 +1,165 @@
+# 설치 상세 참고
+
+관리 서버는 [설치 시작 안내](README.md), 전체 배치는 [디렉터리 안내](../docs/DIRECTORY_GUIDE.md), 설치 후에는 [운영 안내](../docs/operations/README.md)를 따른다.
+설치기는 외부 제품 저장소를 등록하거나 패키지·공개키를 다운로드하지 않는다. 기본 실행은 계획 출력이며 --apply에서만 변경한다.
+
+## 구성과 런타임
+
+관리 서버는 Rocky 9 x86_64, 대상 Agent는 Ubuntu 22/24/26·Rocky 8/9·AL2/2023의 x86_64/aarch64 입력을 처리한다.
+Ubuntu20은 다운로드/버전 지원 확인 TODO이며 설치기에 아직 허용하지 않는다. 입력 처리와 실제 제품 설치·통합 검증은 별개다.
+Python은 추가하지 않는다. 설치 준비는 Bash·jq·GPG·SHA256·RPM/DNF 또는 dpkg/APT를 사용하며, config/CA는 OpenVox 내장 Ruby를 사용한다.
+Bash·jq 등 초기 도구는 이미지/승인 OS 패키지로 먼저 준비한다. 관리 서버 Java 설치와 JAVA_BIN 지정은 수동 단계다.
+
+## 입력 준비
+
+config/server.json·config/agent.json은 직접 편집하는 입력이고 템플릿이 아니다. config/server/*.tmpl·config/agent/puppet.conf.tmpl이 실제 설정 원본이다.
+JSON에 비밀번호·PAT·개인키 내용을 넣지 않는다. 환경별 수정 입력은 별도 보관하고 pull 전에 백업한다.
+config/package-lists는 설치할 패키지 이름이며, packages는 다운로드한 실제 파일이다. 상대 파일 경로는 bootstrap 기준이다.
+
+## 개발/운영 Server1의 단계
+
+관리 서버는 repo.sh → Java RPM 수동 설치·경로 지정 → openvox-install.sh → foreman-install.sh → ca-init.sh → configure.sh 순서다.
+실행 전 각각 계획을 검토하고 --apply한다. repo.sh는 키 지문·RPM 서명·아키텍처를 확인한 뒤 file:// repo를 만든다.
+install은 지정 ID만 허용하고 제품 주소를 반입 경로로 고정한다. 별도로 허용한 OS/DB repo와 installer가 볼 활성 repo도 승인된 내부 저장소여야 한다.
+CA는 기존 상태를 재생성하지 않으며 최초 구성 후 전체 상태를 일관성 있게 백업한다. config는 기존 비밀값을 보존하고 native answers를 병합한다.
+현재 자동 적용 범위는 최초 Server1·로컬 DB다. RDS·Server2·CA 승계는 후속이며 [단계별 구축](../docs/installation/PHASED_ROLLOUT.md)을 따른다.
+웹은 NLB TLS443→HTTP80, 내부는 TCP7443→HTTPS443, Agent는 TCP8140 passthrough다. 내부 HTTPS는 내장 CA가 발급한 노드 인증서로 구성한다.
+[구성 계획](../docs/architecture/dev-plan.yaml)은 실행 입력이 아니다. AWS/NLB를 이 설치기가 생성하지 않는다.
+
+## Agent 설치·인증서 등록
+
+외부 repo 등록 단계는 없다. OS·CPU가 같은 대상 노드에서 반입한 Agent·의존성 번들을 사용한다.
+예: bootstrap/packages/agent/ubuntu-24.04-x86_64/ 안에 DEB와 SHA256SUMS를 넣는다. Rocky/AL은 별도 폴더에 RPM을 넣는다.
+Agent만 설치할 때 Java는 필요 없다. 대상 노드에 공통 관리 서버 RPM 묶음을 복사해 설치하지 않는다.
+
+다운로드 환경에서 먼저 공식 RPM 서명 또는 Debian의 서명된 저장소 metadata와 패키지 해시를 검증한다.
+그 뒤 **해당 번들 폴더에서** 파일명만 담은 목록을 만든다. 두 명령 중 해당 확장자만 사용한다.
+
+```sh
+sha256sum -- *.deb > SHA256SUMS
+# RPM 번들이라면 위 대신 다음을 실행
+# sha256sum -- *.rpm > SHA256SUMS
+sha256sum SHA256SUMS
+```
+
+마지막 64자리 값을 승인된 별도 기록으로 보관하고 config/agent.json의 packages.manifest_sha256에 넣는다.
+번들과 함께 받은 검증되지 않은 목록을 그대로 신뢰하지 않는다. 이는 자체 생성한 해시만으로 공식 출처를 증명한다는 뜻이 아니다.
+
+| Agent 입력 | 내용 |
+| --- | --- |
+| os | 실제 OS·버전·CPU. x86_64/aarch64 입력이며 DEB 내부 arch는 amd64/arm64 |
+| packages.path | 해당 OS·CPU 번들 경로 (예: packages/agent/ubuntu-24.04-x86_64) |
+| packages.manifest_sha256 | 승인한 SHA256SUMS 자체의 SHA256 |
+| package_versions.openvox-agent | 반입 패키지의 정확한 VERSION-RELEASE. AL2는 8.33.0, 나머지는 9.4.0 기준 |
+| repository_key_files.openvox·repository_keys.openvox | RPM일 때만 필요한 로컬 공개키 경로·40자리 주 지문 |
+| puppet_fqdn·ca_fqdn·ca_port·certname·puppet_environment | 공통 서비스 DNS·CA28140·노드 신원·코드 환경 |
+| puppet_ca_fingerprint | 별도 신뢰 경로로 확인한 내장 CA SHA256 지문 |
+
+```sh
+bash bootstrap/agent/install.sh
+bash bootstrap/agent/config.sh
+```
+
+기본은 config/agent.json을 읽는 plan이다. 각각 --apply로 설치/설정하며 다른 입력이면 --config로 지정한다.
+계획부터 manifest·모든 파일 해시를 검사한다. apply는 실제 OS/CPU, 패키지 metadata의 arch·Agent 버전도 확인한다.
+RPM은 공개키 지문·모든 RPM 서명도 검사하고 dnf/yum --disablerepo=* 및 localpkg_gpgcheck=1로 설치한다.
+DEB는 해시로 승인한 반입 파일만 전달하고 외부 APT source를 비우며 --no-download로 설치한다. 개별 DEB GPG 서명을 검사한다고 주장하지 않는다.
+OS 의존성 RPM의 승인 키는 사전에 준비하고, 누락 의존성이 있으면 실패를 우회하지 말고 번들을 보충한다.
+단일 번들에 Agent 버전은 하나만 둔다. SHA256SUMS는 모든 설치 패키지를 파일명만으로 정확히 한 번씩 나열한다.
+config는 puppet.conf를 작성하고 인증서 bootstrap 명령을 안내한다. 자동 CSR 승인·정기 실행 활성화는 하지 않는다.
+내장 CA 지문 검증·CSR 승인·첫 적용·Foreman Report·두 번째 무변경 성공을 확인한 뒤 정기 실행을 활성화한다.
+패키지 설치 스크립트 자체의 동작/서비스 시작 여부도 테스트 노드에서 확인한다.
+
+## 중앙 파라미터와 이전 구성
+
+Role·팀·환경은 Foreman 중앙에서 관리한다. agent 입력의 deploy_env/team/dr_site/tls로 덮어쓰지 않는다.
+이전 Facts·Agent 신원·외부 PKI 자료는 자동 삭제하지 않으며 [등록 설계](../docs/architecture/LOOKUP_AND_REGISTRATION.md)를 따른다.
+
+## user-data 최초 Foreman 등록
+
+[등록 함수 안내](../docs/installation/USER_DATA_REGISTRATION.md)를 따른다. user-data/register.sh 및 go 구현이 API payload를 만든다.
+user-data/register-call.sh는 호출 방식이다. 설치와 API 등록·Agent 인증서 등록은 각각 별도 단계다.
+
+## 검증과 한계
+
+설치 계획 테스트는 실제 제품·의존성·서비스·네트워크 통합 테스트가 아니다. 테스트 Agent 한 대에서 먼저 확인한다.
+실제 AWS 적용·RDS 이전·HA·업데이트 자동화는 완료되지 않았다.
+
+## Rocky 9 x86_64와 반입 RPM 저장소
+
+관리 서버 RPM·GPG 키·정확한 버전은 설치 시작 안내의 표와 config/server.json으로 관리한다.
+PostgreSQL16 AppStream/module 충돌은 사전에 검토한다. installer가 볼 활성 repo도 승인된 내부/반입 저장소로 제한한다.
+외부 제품 repo 템플릿과 managed mode는 제거했다. 받은 release RPM을 등록해 외부 다운로드로 전환하지 않는다.
+
+## Java와 런타임 관리
+
+### OpenJDK와 Temurin의 차이
+
+| 이름 | 의미 |
+| --- | --- |
+| OpenJDK | Java의 오픈소스 구현 프로젝트 |
+| Eclipse Temurin | Eclipse Adoptium이 OpenJDK 소스를 빌드·테스트해 제공하는 배포판 |
+| Rocky의 java-21-openjdk | Rocky 저장소가 RPM으로 제공하는 OpenJDK 배포본 |
+
+Temurin은 OpenJDK와 무관한 별도 Java 구현이 아니다. 공급자·패키징·업데이트 경로가 다른 OpenJDK 배포판이다.
+[OpenJDK 프로젝트](https://openjdk.org/), [Eclipse Temurin 소개](https://adoptium.net/temurin/)를 참고한다.
+[jdk.java.net 아카이브](https://jdk.java.net/archive/)에 JDK 21 파일이 있다는 이유만으로 최신 보안 수정이 유지되는 배포본이라고 판단하지 않는다.
+
+### 이번 다운로드·배치 기준
+
+2026-12-11 결정: **Java도 RPM으로 관리한다.** 이전 tar.gz + /opt/java/openvox-current 계획을 대체한다.
+관리 서버는 Rocky 9 x86_64, Java 21 LTS이며 사용자 최소 기준21.0.13 이상을 실제 패키지/공급자 보안 공지와 대조한다.
+이 버전 하한만으로 모든 취약점이 해소됐다고 판단하지 않는다.
+
+기본 후보 패키지는 java-21-openjdk-headless다. 받은 OpenVox Server RPM의 Requires가 추가 JDK 패키지를 요구하면
+그 요구까지 충족한다. 공급자별 RPM 이름을 혼용하거나 --nodeps로 우회하지 않는다.
+[Rocky 공식 AppStream RPM](https://dl.rockylinux.org/pub/rocky/9/AppStream/x86_64/os/Packages/j/) 또는 승인된 사내 repo에서
+정확한 Java 21 버전과 의존성을 준비하고, 다른 제품과 같은 packages/rpm/에 넣는다. 별도 tar.gz를 중복 운영하지 않는다.
+
+DNF로 버전·서명을 검증해 설치한 후 rpm -ql로 실제 bin/java 경로를 확인한다.
+Rocky의 /etc/sysconfig/puppetserver에 JAVA_BIN을 해당 경로로 지정하고 기존 JVM 옵션은 보존한다.
+[OpenVox 공식 사전 요구 사항](https://docs.openvoxproject.org/openvox-server/latest/install_pre.html)을 대조한다.
+시스템 alternatives/PATH 변경이 서비스에 적용됐다고 가정하지 않고 systemd와 실행 중 프로세스를 확인한다.
+현재 bootstrap은 Java RPM 선택·설치·JAVA_BIN 편집을 자동 수행하지 않는다. installer 재실행 뒤 설정 유지도 검증한다.
+Agent만 설치한 대상 노드에는 Java가 필요 없고 Agent 내장 Ruby를 사용한다.
+
+### 교체와 다른 런타임의 관리
+
+| 구성 요소 | 관리 방식 |
+| --- | --- |
+| Java | RPM+DNF로 패키지·의존성 관리. JAVA_BIN으로 OpenVox용 실행 경로 지정 |
+| Foreman·플러그인·Smart Proxy | 공식 RPM과 installer로 호환 조합 관리 |
+| Foreman용 Ruby·Rails | 호환되는 OS/Foreman RPM 조합. 임의 gem update·런타임 경로 변경 금지 |
+| OpenVox Server·Agent와 Agent 내장 Ruby | 제품 패키지 단위 업데이트. 내장 Ruby만 교체하지 않음 |
+| PostgreSQL·Apache·OpenSSL | OS/공식 저장소 패키지와 공급자 보안 수정으로 관리 |
+| Puppet 코드·Hiera | Git 이력과 배포 버전으로 관리 |
+| Node.js·npm·컴파일러 | 직접 소스 빌드할 때 준비. 공식 RPM 설치를 위해 별도 빌드 환경을 운영 서버에 만들지 않음 |
+
+Java 21 패치 업데이트는 새 RPM·의존성 반입 → 개발 검증 → 로컬 repo 갱신 → 정확한 버전 DNF 업데이트 →
+JAVA_BIN 경로 재확인 → OpenVox 재시작 → 실제 JVM·Catalog/Report 검증 순서다.
+실행 중인 JVM은 RPM을 업데이트해도 재시작 전에는 바뀌지 않는다. 다른 Java 사용 서비스의 영향도 확인한다.
+
+21→25는 사용 중인 OpenVox Server 버전의 Java25 지원을 먼저 확인한다. 필요하면 제품 업데이트도 함께 검증한다.
+지원이 확인되면 Java25를 병행 설치 → JAVA_BIN을 실제25 경로로 변경 → 서비스 재시작·검증한다.
+문제가 있으면 유지한21로 경로를 되돌려 재시작한다. 패치 downgrade는 이전 RPM·의존성·호환성 검증이 필요하며 DNF history만으로 보장되지 않는다.
+Foreman/플러그인 DB 마이그레이션은 Java/RPM 롤백과 별개이므로 DB·설정·CA 백업과 복원 절차를 따른다.
+
+CA 외부 포트는 ca_port=28140이며 NLB에서 backend8140으로 전달한다. server.json과 agent.json 모두 같은 값을 사용한다. 서버의 28140 서비스를 새로 띄우지 않는다. Smart Proxy puppet_url도 공통DNS:28140으로 설정한다.
+
+## 작업 폴더와 인증서 경로
+
+저장소 작업 폴더는 /opt/foreman-puppet 또는 /data/foreman-puppet 등 공백 없는 경로로 옮길 수 있다. 상대 패키지 경로는 이동한 bootstrap 기준이다.
+RPM이 설치하는 /usr·/etc·/opt/puppetlabs 등의 프로그램 경로는 패키지에 정해져 있으며 작업 폴더를 옮겨도 바뀌지 않는다.
+OpenVox CA 원본은 /etc/puppetlabs/puppetserver/ca, 노드 SSL은 /etc/puppetlabs/puppet/ssl에 유지한다. 현재 실행기는 이 원본 경로 이동을 지원하지 않는다.
+
+내부 Foreman·Proxy에는 ca-init의 **서버 인증서·개인키**를 재사용한다. CA의 ca_key.pem은 복사하지 않는다.
+server.json의 service_tls_paths.foreman_directory는 기본 /etc/pki/tls이며 certs/의 CA·서버 인증서와 private/의 서비스 키에 배치한다.
+service_tls_paths.proxy_directory는 기본 /etc/foreman-proxy이며 openvox-ca.pem·openvox-cert.pem·openvox-key.pem에 배치한다.
+Foreman 키는 root:root 0600, Proxy 키는 root:foreman-proxy 0640이다. Puppet의 연동 클라이언트는 원본 노드 키를 사용하며 원본 권한을 넓히지 않는다.
+사용자 경로라면 certs·private 및 Proxy 디렉터리를 사전에 준비해야 한다. 소유자는 root, 타 사용자 쓰기는 금지하고 Proxy 경로의 모든 상위 디렉터리에 그룹/기타 탐색 권한이 필요하다.
+SELinux를 사용하는 Rocky에서는 사용자 경로의 적절한 fcontext 정책을 사전에 등록·검증한다. restorecon만으로 임의 경로의 서비스 접근이 허용되지는 않는다.
+실행기는 심볼릭 링크 경로를 거부하고 policycoreutils의 /usr/sbin/restorecon으로 파일 context를 복원한다. 실제 httpd·Proxy·Puppet의 파일 접근/인증은 설치 후 검증한다.
+기존 서버 인증서에 새 SAN이 없으면 CA를 재생성하지 말고 기존 CA로 노드 인증서를 재발급하는 절차가 필요하다.
+RPM 서명 공개키는 서비스 TLS와 다른 용도이며 반입 RPM도 서명·승인 키 지문 검증을 유지한다.
+
+서비스별 실제 리눅스 설정·로그·데이터 경로와 조회 명령은 [리눅스 경로 안내](../docs/operations/LINUX_PATHS.md)를 따른다.

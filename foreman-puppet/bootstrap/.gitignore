@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+# Imported packages stay out of Git.
+/packages/rpm/*
+/packages/keys/*
+/packages/manifests/*
+# Keep old imported files ignored until the operator moves them.
+/local/
+!/packages/rpm/README.md
+!/packages/keys/README.md
+!/packages/manifests/README.md
+
+/packages/agent/*
+!/packages/agent/README.md
