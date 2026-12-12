@@ -4,10 +4,10 @@
     "version": "9",
     "architecture": "x86_64"
   },
-  "host_fqdn": null,
-  "foreman_fqdn": null,
-  "puppet_fqdn": null,
-  "puppet_certname": null,
+  "host_fqdn": "server1.test.internal",
+  "foreman_fqdn": "foreman.zootopia.test.internal",
+  "puppet_fqdn": "foreman.zootopia.test.internal",
+  "puppet_certname": "server1.test.internal",
   "repository_keys": {
     "foreman": null,
     "openvox": "0E26429987002418F9513F2A5FB999C2D62FF3D9"
@@ -28,7 +28,7 @@
   },
   "ca_fqdn": null,
   "ca_mode": "internal_primary",
-  "foreman_service_fqdn": null,
+  "foreman_service_fqdn": "foreman.zootopia.test.internal",
   "repositories": {
     "mode": "existing",
     "enabled_ids": [
