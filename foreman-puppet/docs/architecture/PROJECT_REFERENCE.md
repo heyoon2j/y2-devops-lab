@@ -221,7 +221,7 @@ Host Group이 CSP만 표현하므로, 같은 CSP에서 모든 노드에 적용�
 필요하면 Puppet/Hiera 조건에도 활용할 수 있지만 환경에 따른 설정 차이는 코드에 명시한다.
 
 개발은 관리 서버 1대에 먼저 구성하고, 검증 후 운영에 이중화 구성을 구축한다.
-웹/API는 NLB ACM에서 TLS를 종료하고 backend HTTP 80으로 전달한다. 내부 Foreman 연동은 별도 서비스 인증서, Agent는 OpenVox 내장 CA를 사용한다. 개발·운영의 Host Group 이름은 동일하게 유지한다.
+웹/API는 NLB ACM에서 TLS를 종료하고 backend HTTP 80으로 전달한다. 내부 Foreman 연동과 Agent는 OpenVox 내장 CA를 신뢰하고 각 서버의 발급된 인증서를 사용한다. 개발·운영의 Host Group 이름은 동일하게 유지한다.
 user-data에는 환경에 맞는 접속 대상을 전달한다. 노드가 보낸 환경 파라미터 자체는
 등록 권한이나 운영 인증서 발급을 허가하는 근거로 사용하지 않는다.
 

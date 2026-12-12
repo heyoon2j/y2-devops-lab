@@ -116,8 +116,9 @@ database:
   # Keep credentials and certificate private keys out of this file and Git.
 pki:
   foreman_web_trust: acm_listener_chain
-  backend_service_trust: internal_service_ca
-  backend_certificates_supplied_separately: true
+  backend_service_trust: openvox_internal_ca
+  backend_certificates_supplied_separately: false
+  backend_certificate_source: ca_init_issued_server_leaf
   backend_required_sans: [host.fqdn, endpoints.foreman_service_fqdn]
   agent_trust: openvox_internal_ca
   issuance_model: internal_primary

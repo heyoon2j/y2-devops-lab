@@ -160,6 +160,41 @@ module Bootstrap
     def packages
       ['foreman.json', 'openvox-server.json'].flat_map { |name| JSON.parse(File.read(File.join(config_root, 'package-lists', name))) }
     end
+    def service_directory(key, fallback)
+      path = get('service_tls_paths.' + key) || fallback
+      unless path.is_a?(String) && %r{\A/[A-Za-z0-9_./-]+\z}.match?(path) && !path.split('/').any? { |part| %w[. ..].include?(part) } && path != '/' && ![SSL, CA].any? { |source| path == source || path.start_with?(source + '/') }
+        errors << "Set a safe absolute service_tls_paths.#{key} outside the original CA/SSL stores"
+        return fallback
+      end
+      path.sub(%r{/+\z}, '')
+    end
+    def service_tls
+      if cfg.key?('tls')
+        # Explicit legacy/custom PKI input only; current server.json uses the built-in CA.
+        tls = %w[ca_cert host_cert host_key].to_h { |key| [key, need('tls.' + key, %r{\A/[A-Za-z0-9_./-]+\z})] }
+        return tls.merge(tls.transform_keys { |key| 'proxy_' + key }, tls.transform_keys { |key| 'puppet_' + key },
+                         'proxy_puppet_ca_cert' => File.join(SSL, 'certs/ca.pem'),
+                         'proxy_puppet_host_cert' => File.join(SSL, 'certs', host('puppet_certname') + '.pem'),
+                         'proxy_puppet_host_key' => File.join(SSL, 'private_keys', host('puppet_certname') + '.pem'))
+      end
+      name = host('puppet_certname')
+      foreman_dir = service_directory('foreman_directory', '/etc/pki/tls')
+      proxy_dir = service_directory('proxy_directory', '/etc/foreman-proxy')
+      {
+        'ca_cert' => File.join(foreman_dir, 'certs/foreman-openvox-ca.pem'),
+        'host_cert' => File.join(foreman_dir, 'certs/foreman-openvox.pem'),
+        'host_key' => File.join(foreman_dir, 'private/foreman-openvox.key'),
+        'proxy_ca_cert' => File.join(proxy_dir, 'openvox-ca.pem'),
+        'proxy_host_cert' => File.join(proxy_dir, 'openvox-cert.pem'),
+        'proxy_host_key' => File.join(proxy_dir, 'openvox-key.pem'),
+        'proxy_puppet_ca_cert' => File.join(proxy_dir, 'openvox-ca.pem'),
+        'proxy_puppet_host_cert' => File.join(proxy_dir, 'openvox-cert.pem'),
+        'proxy_puppet_host_key' => File.join(proxy_dir, 'openvox-key.pem'),
+        'puppet_ca_cert' => File.join(SSL, 'certs/ca.pem'),
+        'puppet_host_cert' => File.join(SSL, 'certs', name + '.pem'),
+        'puppet_host_key' => File.join(SSL, 'private_keys', name + '.pem')
+      }
+    end
     def values
       result = {}
       %w[host_fqdn foreman_fqdn foreman_service_fqdn puppet_fqdn puppet_certname ca_fqdn].each { |key| result[key] = host(key) }
@@ -199,10 +234,11 @@ module Bootstrap
         end
         if action == 'ca-init'
           operations << { type: 'ca_init', argv: ['/opt/puppetlabs/bin/puppetserver', 'ca', 'setup', '--certname', v['puppet_certname'],
-                                                 '--subject-alt-names', [v['host_fqdn'], v['puppet_fqdn'], v['ca_fqdn']].uniq.join(',')],
+                                                 '--subject-alt-names', [v['host_fqdn'], v['puppet_fqdn'], v['ca_fqdn'], v['foreman_fqdn'], v['foreman_service_fqdn']].uniq.join(',')],
                           path: CA, existing_ca: 'verify and preserve; never regenerate' }
         else
-          %w[ca_cert host_cert host_key].each { |key| v[key] = need('tls.' + key, %r{\A/[A-Za-z0-9_./-]+\z}) }
+          tls = service_tls
+          v.merge!(tls)
           overlay = {}
           sources = %w[server/foreman.answers.yaml.tmpl server/openvox.answers.yaml.tmpl]
           sources.each do |name|
@@ -228,7 +264,7 @@ module Bootstrap
             errors << 'Keep credentials out of public templates' if settings.keys.any? { |key| key.match?(/password|oauth_consumer_(key|secret)/) }
           end
           operations << { type: 'installer', path: ANSWERS, argv: ['foreman-installer', '--scenario', 'foreman'], answers_overlay: overlay,
-                          sources: sources.map { |name| 'config/' + name } }
+                          sources: sources.map { |name| 'config/' + name }, service_tls: tls, internal_tls: !cfg.key?('tls') }
         end
       end
       self
@@ -253,6 +289,38 @@ module Bootstrap
     names.uniq.each { |name| run(['openssl', 'x509', '-in', cert_path, '-noout', '-checkhost', name], seconds: 30) }
   end
 
+  def self.publish_service_tls(tls, owner_uid: 0, owner_gid: 0, proxy_gid: nil, restorecon: '/usr/sbin/restorecon')
+    # Leaf identity from the built-in CA, never the CA signing key.
+    proxy_gid ||= Etc.getgrnam('foreman-proxy').gid
+    raise 'Install policycoreutils (restorecon) before publishing service certificates' unless File.executable?(restorecon)
+    copies = {
+      'ca_cert' => ['puppet_ca_cert', 0o644, owner_gid], 'host_cert' => ['puppet_host_cert', 0o644, owner_gid],
+      'host_key' => ['puppet_host_key', 0o600, owner_gid], 'proxy_ca_cert' => ['puppet_ca_cert', 0o640, proxy_gid],
+      'proxy_host_cert' => ['puppet_host_cert', 0o640, proxy_gid], 'proxy_host_key' => ['puppet_host_key', 0o640, proxy_gid]
+    }
+    copies.each_key do |key|
+      path = tls.fetch(key)
+      ancestor = path
+      loop do
+        raise 'Refusing symlink service TLS path' if File.symlink?(ancestor)
+        if key.start_with?('proxy_') && File.directory?(ancestor)
+          st = File.stat(ancestor)
+          raise 'Proxy TLS parent must be traversable by the foreman-proxy group' unless (st.mode & 0o001).positive? || (st.gid == proxy_gid && (st.mode & 0o010).positive?)
+        end
+        break if ancestor == '/'
+        ancestor = File.dirname(ancestor)
+      end
+      raise 'Missing package-owned TLS directory' unless File.directory?(File.dirname(path))
+      raise 'TLS directory must be root-owned and not writable by other users' unless File.stat(File.dirname(path)).uid == owner_uid && (File.stat(File.dirname(path)).mode & 0o022).zero?
+    end
+    content = %w[puppet_ca_cert puppet_host_cert puppet_host_key].to_h { |key| [key, File.binread(tls.fetch(key))] }
+    copies.each do |key, (source, mode, gid)|
+      atomic(tls.fetch(key), content.fetch(source), mode)
+      File.chown(owner_uid, gid, tls.fetch(key))
+      run([restorecon, tls.fetch(key)], seconds: 30)
+    end
+  end
+
   def self.ca_state(path)
     raise 'Refusing symlink CA directory' if File.symlink?(path)
     return :empty unless File.exist?(path)
@@ -272,7 +340,7 @@ module Bootstrap
     # Native CA CLI creates Puppet-owned node keys; external service keys remain root-owned.
     puppet_uid = Etc.getpwnam('puppet').uid
     verify_pair(File.join(SSL, 'certs', name + '.pem'), File.join(SSL, 'private_keys', name + '.pem'),
-                File.join(SSL, 'certs/ca.pem'), [cfg['host_fqdn'], cfg['puppet_fqdn'], cfg['ca_fqdn']], owners: [0, puppet_uid])
+                File.join(SSL, 'certs/ca.pem'), [cfg['host_fqdn'], cfg['puppet_fqdn'], cfg['ca_fqdn'], cfg['foreman_fqdn'], cfg['foreman_service_fqdn']], owners: [0, puppet_uid])
     raise 'CA trust bundle differs from active CA' unless File.binread(File.join(SSL, 'certs/ca.pem')) == File.binread(File.join(CA, 'ca_crt.pem'))
   end
 
@@ -331,8 +399,12 @@ module Bootstrap
           end
         when 'installer'
           verify_ca(plan.cfg)
-          tls = plan.cfg.fetch('tls')
-          verify_pair(tls.fetch('host_cert'), tls.fetch('host_key'), tls.fetch('ca_cert'), [plan.cfg['host_fqdn'], plan.cfg['foreman_service_fqdn']])
+          tls = operation.fetch(:service_tls)
+          if operation[:internal_tls]
+            publish_service_tls(tls)
+          else
+            verify_pair(tls.fetch('host_cert'), tls.fetch('host_key'), tls.fetch('ca_cert'), [plan.cfg['host_fqdn'], plan.cfg['foreman_fqdn'], plan.cfg['foreman_service_fqdn']])
+          end
           help = run(['foreman-installer', '--full-help'], seconds: 120).gsub('--[no-]', '--')
           operation[:answers_overlay].each do |mod, settings|
             prefix = mod.tr(':', '-').gsub('--', '-').tr('_', '-')

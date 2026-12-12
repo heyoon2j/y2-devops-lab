@@ -23,7 +23,7 @@ config/package-lists는 설치할 패키지 이름이며, packages는 다운로�
 install은 지정 ID만 허용하고 제품 주소를 반입 경로로 고정한다. 별도로 허용한 OS/DB repo와 installer가 볼 활성 repo도 승인된 내부 저장소여야 한다.
 CA는 기존 상태를 재생성하지 않으며 최초 구성 후 전체 상태를 일관성 있게 백업한다. config는 기존 비밀값을 보존하고 native answers를 병합한다.
 현재 자동 적용 범위는 최초 Server1·로컬 DB다. RDS·Server2·CA 승계는 후속이며 [단계별 구축](../docs/installation/PHASED_ROLLOUT.md)을 따른다.
-웹은 NLB TLS443→HTTP80, 내부는 TCP7443→HTTPS443, Agent는 TCP8140 passthrough다. 내부 HTTPS 설정/신뢰 자료는 별도로 준비한다.
+웹은 NLB TLS443→HTTP80, 내부는 TCP7443→HTTPS443, Agent는 TCP8140 passthrough다. 내부 HTTPS는 내장 CA가 발급한 노드 인증서로 구성한다.
 [구성 계획](../docs/architecture/dev-plan.yaml)은 실행 입력이 아니다. AWS/NLB를 이 설치기가 생성하지 않는다.
 
 ## Agent 설치·인증서 등록
@@ -145,3 +145,21 @@ JAVA_BIN 경로 재확인 → OpenVox 재시작 → 실제 JVM·Catalog/Report �
 Foreman/플러그인 DB 마이그레이션은 Java/RPM 롤백과 별개이므로 DB·설정·CA 백업과 복원 절차를 따른다.
 
 CA 외부 포트는 ca_port=28140이며 NLB에서 backend8140으로 전달한다. server.json과 agent.json 모두 같은 값을 사용한다. 서버의 28140 서비스를 새로 띄우지 않는다. Smart Proxy puppet_url도 공통DNS:28140으로 설정한다.
+
+## 작업 폴더와 인증서 경로
+
+저장소 작업 폴더는 /opt/foreman-puppet 또는 /data/foreman-puppet 등 공백 없는 경로로 옮길 수 있다. 상대 패키지 경로는 이동한 bootstrap 기준이다.
+RPM이 설치하는 /usr·/etc·/opt/puppetlabs 등의 프로그램 경로는 패키지에 정해져 있으며 작업 폴더를 옮겨도 바뀌지 않는다.
+OpenVox CA 원본은 /etc/puppetlabs/puppetserver/ca, 노드 SSL은 /etc/puppetlabs/puppet/ssl에 유지한다. 현재 실행기는 이 원본 경로 이동을 지원하지 않는다.
+
+내부 Foreman·Proxy에는 ca-init의 **서버 인증서·개인키**를 재사용한다. CA의 ca_key.pem은 복사하지 않는다.
+server.json의 service_tls_paths.foreman_directory는 기본 /etc/pki/tls이며 certs/의 CA·서버 인증서와 private/의 서비스 키에 배치한다.
+service_tls_paths.proxy_directory는 기본 /etc/foreman-proxy이며 openvox-ca.pem·openvox-cert.pem·openvox-key.pem에 배치한다.
+Foreman 키는 root:root 0600, Proxy 키는 root:foreman-proxy 0640이다. Puppet의 연동 클라이언트는 원본 노드 키를 사용하며 원본 권한을 넓히지 않는다.
+사용자 경로라면 certs·private 및 Proxy 디렉터리를 사전에 준비해야 한다. 소유자는 root, 타 사용자 쓰기는 금지하고 Proxy 경로의 모든 상위 디렉터리에 그룹/기타 탐색 권한이 필요하다.
+SELinux를 사용하는 Rocky에서는 사용자 경로의 적절한 fcontext 정책을 사전에 등록·검증한다. restorecon만으로 임의 경로의 서비스 접근이 허용되지는 않는다.
+실행기는 심볼릭 링크 경로를 거부하고 policycoreutils의 /usr/sbin/restorecon으로 파일 context를 복원한다. 실제 httpd·Proxy·Puppet의 파일 접근/인증은 설치 후 검증한다.
+기존 서버 인증서에 새 SAN이 없으면 CA를 재생성하지 말고 기존 CA로 노드 인증서를 재발급하는 절차가 필요하다.
+RPM 서명 공개키는 서비스 TLS와 다른 용도이며 반입 RPM도 서명·승인 키 지문 검증을 유지한다.
+
+서비스별 실제 리눅스 설정·로그·데이터 경로와 조회 명령은 [리눅스 경로 안내](../docs/operations/LINUX_PATHS.md)를 따른다.

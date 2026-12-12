@@ -9,7 +9,7 @@ Katello를 추가할 경우 동일한 HA 구조가 지원된다고 가정하지 
 
 ## 최신 장애 대응 방향
 
-2026-11-24 기준, Foreman 웹/API는 NLB ACM → HTTP backend 80, 내부 서비스는 별도 인증서와 NLB TCP 7443,
+2026-11-24 기준, Foreman 웹/API는 NLB ACM → HTTP backend 80, 내부 서비스는 내장 CA의 서버 인증서와 NLB TCP 7443,
 Agent는 내장 CA의 TCP passthrough를 사용한다. [ACM/내부 TLS](ACM_AND_BACKEND_TLS.md)를 따른다. 내장 CA는 서버 1 단일 실행·외부 백업, 장애 시 서버 2로 수동 복구·CA 타겟그룹 전환한다.
 세부 절차와 현재 구현의 차이는 [장애 대응](../operations/FAILURE_RUNBOOK.md)에 정리했다.
 아래 사내 CA 직접 발급/위임 제안은 이전 설계 대안이다. 내장 CA에 그대로 적용된다고 가정하지 않는다.
@@ -45,7 +45,7 @@ host 이름은 Server1 사설 IP를, CA 이름은 공통 NLB를 가리키고 ca_
 
 ## 인증서: NLB ACM·내부 서비스 PKI·OpenVox 내장 CA
 
-Foreman 외부 웹/API 인증서는 NLB ACM에 적용하고, 서버 내부 서비스 인증서는 별도로 준비한다.
+Foreman 외부 웹/API 인증서는 NLB ACM에 적용하고, 서버 내부 서비스에는 OpenVox 내장 CA가 발급한 각 서버의 인증서를 사용한다.
 Agent↔OpenVox Server는 내장 CA가 발급한 노드별 인증서로 상호 인증한다.
 서버 최초 CA 생성은 bootstrap/server/ca-init.sh의 --apply에서만 명시적으로 수행한다.
 기존 CA는 검증·보존하고 외부 PKI 설치/기존 Agent 인증서를 자동 변환하지 않는다.

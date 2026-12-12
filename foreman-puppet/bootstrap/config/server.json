@@ -21,11 +21,6 @@
     "rubygem-foreman_puppet": null,
     "postgresql-server": null
   },
-  "tls": {
-    "ca_cert": null,
-    "host_cert": null,
-    "host_key": null
-  },
   "ca_fqdn": "foreman.zootopia.test.internal",
   "ca_mode": "internal_primary",
   "foreman_service_fqdn": "foreman.zootopia.test.internal",
@@ -41,5 +36,9 @@
     "foreman": "packages/keys/foreman.asc",
     "openvox": "packages/keys/openvox.asc"
   },
-  "ca_port": 28140
+  "ca_port": 28140,
+  "service_tls_paths": {
+    "foreman_directory": "/etc/pki/tls",
+    "proxy_directory": "/etc/foreman-proxy"
+  }
 }

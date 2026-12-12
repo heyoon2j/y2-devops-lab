@@ -50,7 +50,7 @@ Proxy Protocol v2는 활성화하지 않는다. NLB가 이 TCP 경로의 TLS를 
 
 - ACM 인증서 ARN은 NLB 443에만 둔다. foreman_fqdn SAN/체인·갱신을 확인한다.
 - backend 내부 서비스 인증서 SAN에는 **각 host_fqdn과 공통 foreman_service_fqdn**을 넣는다.
-  서비스 클라이언트는 서비스 DNS와 내부 CA를 검증한다. NLB의 public foreman_fqdn SAN은 backend에 필수가 아니다.
+  서비스 클라이언트는 서비스 DNS와 내부 CA를 검증한다. ca-init이 Foreman 공통 이름도 서버 인증서 SAN에 포함한다.
 - Server2에는 같은 신뢰 체계에서 발급한 고유 cert/key를 사용한다. 두 서버가 서로의 서비스 클라이언트 신원을
   허용하도록 Foreman/Proxy의 인증서 허용 목록을 검증한다. 개인키를 공통 이미지로 복제하지 않는다.
 - Foreman의 public URL은 https://foreman_fqdn이다. Apache alias에는 host_fqdn과 foreman_service_fqdn을 둔다.
@@ -58,7 +58,8 @@ Proxy Protocol v2는 활성화하지 않는다. NLB가 이 TCP 경로의 TLS를 
   로컬 직접 주소나 ACM listener 주소로 바꾸면 설치 계획에서 거부한다.
 - 내부 HTTPS vhost의 SSLVerifyClient=optional은 기존 기본값을 유지한다. 웹/PAT 요청은 별도 HTTP 80으로 받는다.
   클라이언트가 인증서를 제출하면 검증하며 Foreman의 API 인증/인가를 생략하지 않는다.
-- tls.ca_cert/host_cert/host_key는 별도로 준비하는 backend 서비스 CA/인증서/키다. installer는 이를 발급하지 않는다.
+- 기본 내부 TLS는 OpenVox 내장 CA가 ca-init에서 발급한 서버 인증서를 재사용한다. service_tls_paths로 Foreman·Proxy 사본 경로를 정하며 별도 수동 tls 입력은 필요 없다.
+  Foreman/Proxy 실행 계정에 맞춰 서버 개인키만 제한적으로 복사하며 CA 서명 키는 배포하지 않는다.
   현재 템플릿은 serverAuth/clientAuth 용도·host/service SAN·유효기간·키 권한을 실제 발급 정책과 대조해야 한다.
 - 웹 경로는 NLB 이후 HTTP 80이므로 backend 웹 인증서는 필요 없으며 해당 구간은 평문이다. SG/망 경계를 제한한다. 내부 TCP 7443 경로는 HTTPS 443의 서비스 인증서를 직접 검증한다.
 - HTTP offload의 HTTPS 인식·인증 헤더 정리는 [NLB 설정](../installation/NLB_CONFIGURATION.md)을 적용 전 확인한다. 현재 installer 템플릿만으로 완료됐다고 보지 않는다.

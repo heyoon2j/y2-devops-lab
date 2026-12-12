@@ -19,6 +19,7 @@
 | [Agent 14개 조합](installation/OS_COMPATIBILITY.md#대상-agent-다운로드-목록) | 대상 OS/CPU별 패키지·예외 |
 | [설치 기술 상세](../bootstrap/REFERENCE.md) | 실행기 보호 조건·Agent 설정·런타임 교체 |
 | [NLB 설정](installation/NLB_CONFIGURATION.md) | Listener·Target Group·SG·Health 기준 |
+| [리눅스 서비스 경로](operations/LINUX_PATHS.md) | 설치·설정·로그·CA·키·DB 위치와 실제 확인 명령 |
 | [장애 대응](operations/FAILURE_RUNBOOK.md) | 장애 시 복원·CA 상태 승계 |
 
 **서버 버전·실행 순서는 설치 시작 안내**, **반복 관리 순서는 운영·관리 안내**가 기준이다.

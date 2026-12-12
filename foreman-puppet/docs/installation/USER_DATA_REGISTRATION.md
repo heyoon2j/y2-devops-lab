@@ -72,7 +72,7 @@ team/dr_site를 생략하면 상위 값이 상속될 수 있다. 명시적 null�
 
 등록 함수의 FOREMAN_CA_CERT/Go CACert는 **NLB ACM 인증서의 발급 체인**을 검증하는 번들이다.
 공개 ACM 체인은 OS CA 번들, ACM Private CA/가져온 인증서는 해당 발급 CA를 준비한다.
-서버 설치 입력의 tls.ca_cert는 backend 서비스 CA로 별도다. [구간별 TLS](../architecture/ACM_AND_BACKEND_TLS.md)를 따른다.
+내부 backend는 OpenVox 내장 CA를 신뢰하며 NLB 웹용 인증서 발급 체인과 구분한다. [구간별 TLS](../architecture/ACM_AND_BACKEND_TLS.md)를 따른다.
 
 ## 반환과 범위
 

@@ -278,6 +278,49 @@ Dir.mktmpdir do |dir|
   end
 end
 
+# Default internal service TLS derives from the CA-issued node identity, without extra JSON paths.
+builtin = fixture.reject { |key, _| key == 'tls' }
+plan = Bootstrap::Plan.new(builtin, 'openvox-config').build
+check(plan.errors.empty?, "Built-in TLS plan rejected: #{plan.errors}")
+operation = plan.operations.first; tls = operation.fetch(:service_tls); answers = operation[:answers_overlay]
+check(operation[:internal_tls], 'Built-in TLS staging missing')
+check(tls['puppet_host_key'].end_with?('/private_keys/mgmt.dev.internal.pem'), 'Wrong CA-issued leaf key')
+check(answers['foreman']['server_ssl_key'] == tls['host_key'], 'Foreman did not use its root-only leaf key copy')
+check(answers['foreman_proxy']['ssl_key'] == tls['proxy_host_key'] && tls['proxy_host_key'] != tls['host_key'], 'Proxy lacks a separate permission-scoped copy')
+check(answers['foreman_proxy']['puppet_ssl_key'] == tls['proxy_host_key'], 'Proxy CA API must use its readable leaf key copy')
+check(answers['puppet']['server_foreman_ssl_key'] == tls['puppet_host_key'], 'Puppet must retain its original leaf key')
+check(tls.values.none? { |path| path.end_with?('ca_key.pem') }, 'CA signing key exposed to a service')
+init = Bootstrap::Plan.new(builtin, 'ca-init').build
+sans = init.operations.first[:argv].last.split(',')
+check(%w[mgmt.dev.internal foreman.dev.internal foreman-svc.dev.internal puppet.dev.internal ca.dev.internal].all? { |name| sans.include?(name) }, 'Foreman service SAN missing in CA-issued leaf')
+
+custom = builtin.merge('service_tls_paths' => { 'foreman_directory' => '/srv/foreman-tls', 'proxy_directory' => '/srv/proxy-tls' })
+custom_plan = Bootstrap::Plan.new(custom, 'openvox-config').build
+check(custom_plan.errors.empty? && custom_plan.operations.first[:service_tls]['host_key'] == '/srv/foreman-tls/private/foreman-openvox.key', 'Custom service copy paths ignored')
+%w[/../escape /etc/puppetlabs/puppet/ssl /etc/puppetlabs/puppetserver/ca /].each do |path|
+  bad = builtin.merge('service_tls_paths' => { 'foreman_directory' => path })
+  check(!Bootstrap::Plan.new(bad, 'openvox-config').build.errors.empty?, 'Unsafe service TLS directory accepted')
+end
+# Publish only leaf material into isolated directories; preserve source key and scope private-key access.
+Dir.mktmpdir do |dir|
+  File.chmod(0o750, dir)
+  paths = tls.dup
+  %w[puppet_ca_cert puppet_host_cert puppet_host_key].each do |key|
+    paths[key] = File.join(dir, key); File.write(paths[key], "fixture-#{key}"); File.chmod(0o600, paths[key])
+  end
+  %w[ca_cert host_cert host_key proxy_ca_cert proxy_host_cert proxy_host_key].each { |key| paths[key] = File.join(dir, key) }
+  labeler = File.join(dir, 'restorecon'); File.write(labeler, "#!/bin/sh\nexit 0\n"); File.chmod(0o700, labeler)
+  Bootstrap.publish_service_tls(paths, owner_uid: Process.uid, owner_gid: Process.gid, proxy_gid: Process.gid, restorecon: labeler)
+  check(File.read(paths['host_key']) == File.read(paths['puppet_host_key']), 'Leaf key not reused')
+  check((File.stat(paths['host_key']).mode & 0o777) == 0o600, 'Foreman private key too broad')
+  check((File.stat(paths['proxy_host_key']).mode & 0o777) == 0o640, 'Proxy private key mode incorrect')
+  check((File.stat(paths['puppet_host_key']).mode & 0o777) == 0o600, 'Source key permissions changed')
+  File.unlink(paths['proxy_host_key']); File.symlink(paths['puppet_host_key'], paths['proxy_host_key'])
+  rejected = false
+  begin Bootstrap.publish_service_tls(paths, owner_uid: Process.uid, owner_gid: Process.gid, proxy_gid: Process.gid, restorecon: labeler); rescue StandardError; rejected = true; end
+  check(rejected, 'Service TLS symlink accepted')
+end
+
 existing = { 'foreman' => { 'db_password' => 'fixture-secret', 'db_manage' => false }, 'other' => true }
 merged = Bootstrap.merge(existing, 'foreman' => { 'db_manage' => true })
 check(merged['foreman']['db_password'] == 'fixture-secret' && existing['foreman']['db_manage'] == false, 'Merge lost secret or mutated input')

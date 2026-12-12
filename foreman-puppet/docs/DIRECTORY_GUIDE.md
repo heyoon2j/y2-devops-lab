@@ -102,3 +102,5 @@ Foreman이 Role 배정 → Role이 Profile 선택 → Hiera가 data의 값 조�
 관리 서버의 로컬 repo는 **외부 다운로드 주소가 아니라 이미 반입한 RPM을 DNF에 연결하는 file:// 저장소**다.
 Agent는 외부 repo를 등록하지 않고 번들의 RPM/DEB를 직접 설치한다. Ubuntu에는 DEB, Rocky/Amazon Linux에는 RPM을 사용한다.
 설치는 [설치 시작 안내](../bootstrap/README.md), 이후 작업은 [운영·관리 안내](operations/README.md)를 따른다.
+
+실제 리눅스 설치·설정·로그·인증서·DB 경로는 [서비스별 리눅스 경로](operations/LINUX_PATHS.md)를 따른다. 저장소의 폴더와 설치된 서비스 경로를 구분한다.

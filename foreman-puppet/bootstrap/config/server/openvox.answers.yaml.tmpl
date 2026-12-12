@@ -23,25 +23,25 @@ puppet:
   - foreman
   # TCP 7443 preserves client certificates and uses the shared Foreman pool.
   server_foreman_url: https://{{foreman_service_fqdn}}:7443
-  server_foreman_ssl_ca: '{{ca_cert}}'
-  server_foreman_ssl_cert: '{{host_cert}}'
-  server_foreman_ssl_key: '{{host_key}}'
+  server_foreman_ssl_ca: '{{puppet_ca_cert}}'
+  server_foreman_ssl_cert: '{{puppet_host_cert}}'
+  server_foreman_ssl_key: '{{puppet_host_key}}'
 foreman_proxy:
   # The internal listener passes TLS through instead of terminating at ACM.
   foreman_base_url: https://{{foreman_service_fqdn}}:7443
   ssl: true
   http: false
-  ssl_ca: '{{ca_cert}}'
-  ssl_cert: '{{host_cert}}'
-  ssl_key: '{{host_key}}'
+  ssl_ca: '{{proxy_ca_cert}}'
+  ssl_cert: '{{proxy_host_cert}}'
+  ssl_key: '{{proxy_host_key}}'
   puppet: true
   puppetca: true
   puppetca_provider: puppetca_http_api
   # Puppet CA HTTP API uses the single-active CA target group through TCP passthrough.
   puppet_url: https://{{ca_fqdn}}:{{ca_port}}
-  puppet_ssl_ca: /etc/puppetlabs/puppet/ssl/certs/ca.pem
-  puppet_ssl_cert: '/etc/puppetlabs/puppet/ssl/certs/{{puppet_certname}}.pem'
-  puppet_ssl_key: '/etc/puppetlabs/puppet/ssl/private_keys/{{puppet_certname}}.pem'
+  puppet_ssl_ca: '{{proxy_puppet_ca_cert}}'
+  puppet_ssl_cert: '{{proxy_puppet_host_cert}}'
+  puppet_ssl_key: '{{proxy_puppet_host_key}}'
   register_in_foreman: false
   dns: false
   dhcp: false

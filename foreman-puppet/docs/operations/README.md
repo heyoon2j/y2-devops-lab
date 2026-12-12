@@ -7,6 +7,7 @@
 
 | 운영 작업 | 기준 문서 |
 | --- | --- |
+| 리눅스 설정·로그·인증서·데이터 위치 | [서비스별 리눅스 경로](LINUX_PATHS.md) |
 | 노드 신규 등록·user-data API | [등록 절차](../installation/USER_DATA_REGISTRATION.md) |
 | Role·팀·환경 변경 | [Role](../policy/ROLES.md) · [중앙 파라미터 관계](../architecture/LOOKUP_AND_REGISTRATION.md) |
 | 노드/Profile 관리 제외 | [관리 제어](../policy/MANAGEMENT_CONTROLS.md) · [Role 수명 주기](../policy/ROLE_LIFECYCLE.md) |

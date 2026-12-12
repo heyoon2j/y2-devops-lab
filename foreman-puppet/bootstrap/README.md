@@ -90,9 +90,9 @@ ls bootstrap/packages/rpm/*.rpm
 ```
 
 실제 입력은 아래 5번에서 bootstrap/config/server.json을 직접 편집한다.
-내부 HTTPS용 CA 인증서·서버 인증서·개인키는 config 단계 전에 별도 보안 경로에 준비한다.
+내부 HTTPS는 ca-init이 OpenVox 내장 CA로 발급한 Server1 인증서를 재사용한다. 별도 서비스 CA/인증서를 수동 반입하지 않는다.
 GPG 키는 패키지 검증용이고 이 서비스 인증서와 다르다. 개인키·PAT·비밀번호는 공통 번들이나 Git에 넣지 않는다.
-Agent↔OpenVox 내장 CA와 NLB ACM도 별개다. `tls.*`에는 내부 Foreman 서비스용 파일 경로를 넣는다.
+NLB 웹용 ACM과 내부 OpenVox CA는 별개다. CA 서명용 개인키는 서비스에 배포하지 않는다.
 
 ## 3. 사전 점검
 
@@ -144,11 +144,11 @@ chmod 600 bootstrap/config/server.json
 | repository_key_files | packages/keys/foreman.asc·openvox.asc 등. repo.sh의 상대 경로는 bootstrap 기준 (절대 경로도 가능) |
 | repository_keys | 별도 확인한 주 키의 40자리 지문. 예제 값도 실제 반입 키와 대조 |
 | package_versions | 각 RPM의 정확한 VERSION-RELEASE. 플러그인은 rubygem-foreman_puppet 키 사용 |
-| tls | 내부 서비스 CA·host cert·private key의 실제 파일 경로 |
+| service_tls_paths | 내부 인증서 사본의 디렉터리. 기본 foreman_directory=/etc/pki/tls, proxy_directory=/etc/foreman-proxy |
 | ca_mode | 최초 Server1은 internal_primary 유지 |
 
-null/빈 목록은 필요한 단계의 apply를 막는다. 인증서 파일이 없어도 패키지 단계는 검토할 수 있지만 config 전에 준비해야 한다.
-내부 인증서 SAN에는 host_fqdn과 foreman_service_fqdn이 필요하다. ACM 개인키를 복사해 사용하는 절차가 아니다.
+null/빈 목록은 필요한 단계의 apply를 막는다. 내장 CA/서버 인증서는 ca-init 단계에서 생성되며 configure 전에 반드시 준비돼야 한다.
+ca-init의 서버 인증서 SAN에는 host·Foreman·내부 서비스·Puppet·CA DNS를 포함한다. ACM 개인키를 복사해 사용하는 절차가 아니다.
 PostgreSQL 16 AppStream 제공·기존 module/DB 충돌을 확인한다. 스크립트는 module 전환이나 DB 재초기화를 자동 수행하지 않는다.
 
 ## 6. 패키지 설치
