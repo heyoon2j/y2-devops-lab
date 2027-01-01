@@ -15,7 +15,7 @@ bootstrap/
 
 ## 기존 local 폴더를 사용했다면
 
-기존 server.json은 config/server.json으로, rpm-repo 내용은 packages/rpm/으로 옮긴다. 공개키는 config/keys/, 일반 반입 기록은 packages/manifests/로 옮긴다.
+기존 server.json은 config/server/server.json으로, rpm-repo 내용은 packages/rpm/으로 옮긴다. 공개키는 config/keys/, 일반 반입 기록은 packages/manifests/로 옮긴다.
 이전 packages/keys에 키를 넣었다면 config/keys로 옮기되 같은 이름의 파일은 먼저 비교하고 덮어쓰지 않는다. 실제 반입 파일을 스크립트가 자동 이동하거나 삭제하지 않는다.
 기존 JSON의 명시적 local_path·repository_key_files·repository_keys·packages는 호환용으로 지원한다. 새 기본 배치로 전환하려면 승인 지문·해시 기록을 먼저 준비하고 중복 속성을 제거한다.
 기존 해시 목록에 경로가 있다면 기존 기록을 보존하고 새 배치에 맞춰 다시 승인한다. 이미 로컬 repo를 등록했다면 새 경로에서 repo.sh의 계획을 확인한 뒤 적용한다.

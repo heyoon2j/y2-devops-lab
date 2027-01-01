@@ -1,7 +1,7 @@
 # 전체 디렉터리 안내
 
 이 프로젝트는 **처음 설치**, **설치 후 설정 유지**, **문서**, **검증**으로 나눈다.
-지금 설치를 위해 직접 수정하는 파일은 `bootstrap/config/server.json`이고, 받은 관리 서버 RPM은 `bootstrap/packages/rpm/`에 넣는다.
+지금 설치를 위해 직접 수정하는 파일은 `bootstrap/config/server/server.json`이고, 받은 관리 서버 RPM은 `bootstrap/packages/rpm/`에 넣는다.
 
 ## 전체 구조
 
@@ -21,18 +21,16 @@ foreman-puppet/
 │   │   ├── install.sh                # 반입 RPM/DEB·의존성만 설치
 │   │   └── config.sh                 # puppet.conf 작성·인증서 등록 안내
 │   ├── config/                       # 설정값·설정 원본
-│   │   ├── server.json               # ★ 관리 서버 주소·RPM 버전 입력
+│   │   ├── versions.json             # 공통 제품 버전 기준
 │   │   ├── keys/                     # ★ GPG 공개키와 승인 주 지문
-│   │   ├── agent.json                # 기존 기본 입력: Ubuntu 24.04 x86_64
-│   │   ├── versions.json             # 선택한 제품 버전 기준
-│   │   ├── package-lists/            # 설치할 패키지의 이름 목록 (실제 RPM 아님)
-│   │   │   ├── foreman.json          # Foreman·Proxy·플러그인·PostgreSQL
-│   │   │   └── openvox-server.json   # OpenVox Server·Agent
-│   │   ├── server/                   # installer answers YAML 템플릿
-│   │   └── agent/                    # 플랫폼별 Agent 입력과 설정 템플릿
+│   │   ├── server/                   # 관리 서버 전용 설정
+│   │   │   ├── server.json           # ★ 관리 서버 주소·RPM 버전 입력
+│   │   │   └── package-lists/        # 설치할 패키지 이름 (실제 RPM 아님)
+│   │   │       ├── foreman.json      # Foreman·Proxy·플러그인·PostgreSQL
+│   │   │       └── openvox-server.json # OpenVox Server·Agent
+│   │   └── agent/                    # 플랫폼별 Agent 입력
 │   │       ├── {OS}-{버전}-{CPU}.json # ★ --config로 선택할 16개 플랫폼 입력
-│   │       ├── <플랫폼>.manifest.sha256 # ★ 승인 번들 해시 (반입 시 작성)
-│   │       └── puppet.conf.tmpl      # puppet.conf 생성 템플릿
+│   │       └── <플랫폼>.manifest.sha256 # ★ 승인 번들 해시 (반입 시 작성)
 │   ├── packages/                     # ★ 다운로드한 실제 설치 재료 (README 외 Git 제외)
 │   │   ├── rpm/                      # Rocky 9 x86_64 관리 서버 RPM·의존성·repodata
 │   │   ├── agent/                    # OS·CPU별 Agent RPM/DEB·의존성·SHA256SUMS
@@ -79,7 +77,7 @@ foreman-puppet/
 
 | 할 일 | 수정·실행 위치 |
 | --- | --- |
-| 관리 서버 설치값 입력 | bootstrap/config/server.json |
+| 관리 서버 설치값 입력 | bootstrap/config/server/server.json |
 | 관리 서버 RPM·키 넣기 | bootstrap/packages/rpm/ + bootstrap/config/keys/ |
 | 설치 실행 | bootstrap/server/의 5개 스크립트 |
 | Agent 반입 파일·주소 설정 | bootstrap/packages/agent/ + bootstrap/config/agent/{OS}-{버전}-{CPU}.json |
@@ -88,13 +86,13 @@ foreman-puppet/
 | 서버의 Role·팀·환경 변경 | Foreman Hostgroup/호스트 설정 |
 | 계속 유지할 SSH·패키지·서비스 값 변경 | data/ |
 | 새로운 관리 기능 구현 | site-modules/profile/ 후 필요한 Role에서 선택 |
-| 설치할 패키지 이름 추가 | bootstrap/config/package-lists/ 및 server.json의 버전 |
+| 설치할 패키지 이름 추가 | bootstrap/config/server/package-lists/ 및 server.json의 버전 |
 
 ## 두 가지 실행 흐름
 
 ```text
 최초 설치
-config/server.json + packages/rpm + config/keys → server/repo.sh → Java·제품 설치 → CA·configure
+config/server/server.json + packages/rpm + config/keys → server/repo.sh → Java·제품 설치 → CA·configure
 config/agent/{OS}-{버전}-{CPU}.json + packages/agent의 해당 OS·CPU 번들 → agent/install.sh --config 선택파일 → config.sh --config 동일파일
 
 설치 후 지속 관리

@@ -1,6 +1,6 @@
 # 개발·운영 공통 단계별 구축 계획
 
-> **관리 서버 현황:** 관리 서버 전환 목표는 Rocky Linux 9 x86_64다. Foreman·플러그인·Smart Proxy·OpenVox Server·PostgreSQL의 이 조합 지원 및 패키지 제공은 아직 검증하지 않았다. bootstrap·설정·사전 점검은 Rocky 9 x86_64 입력을 처리한다. 현재 설치 입력은 bootstrap/config/server.json의 Rocky 9 x86_64 구성이다. 실제 RPM 제공·설치는 미검증이다. Agent 지원 표와 관리 서버 설치 지원은 별개다.
+> **관리 서버 현황:** 관리 서버 전환 목표는 Rocky Linux 9 x86_64다. Foreman·플러그인·Smart Proxy·OpenVox Server·PostgreSQL의 이 조합 지원 및 패키지 제공은 아직 검증하지 않았다. bootstrap·설정·사전 점검은 Rocky 9 x86_64 입력을 처리한다. 현재 설치 입력은 bootstrap/config/server/server.json의 Rocky 9 x86_64 구성이다. 실제 RPM 제공·설치는 미검증이다. Agent 지원 표와 관리 서버 설치 지원은 별개다.
 
 상태: 현재 합의한 ACM/NLB·CA 공동 배치와 후속 전용 CA 분리 계획. 개발·운영을 각각 분리하고 두 환경 모두 같은 순서로 진행한다.
 실제 LB/EC2/RDS 생성·설치·DB 이전·장애 전환은 아직 수행하지 않았다.

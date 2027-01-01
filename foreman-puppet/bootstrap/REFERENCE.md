@@ -12,13 +12,13 @@ Bash·jq 등 초기 도구는 이미지/승인 OS 패키지로 먼저 준비한�
 
 ## 입력 준비
 
-config/server.json·config/agent.json은 직접 편집하는 입력이고 템플릿이 아니다. config/server/*.tmpl·config/agent/puppet.conf.tmpl이 실제 설정 원본이다.
+config/server/server.json과 config/agent/<플랫폼>.json이 직접 편집하는 입력 원본이다. 별도 .tmpl 파일 없이 실행기가 JSON 값과 기본 운영 정책으로 native answers와 puppet.conf를 생성한다.
 JSON에 비밀번호·PAT·개인키 내용을 넣지 않는다. 환경별 수정 입력은 별도 보관하고 pull 전에 백업한다.
-config/package-lists는 설치할 패키지 이름이며, packages는 다운로드한 실제 파일이다. 상대 파일 경로는 bootstrap 기준이다.
+config/server/package-lists는 설치할 패키지 이름이며, packages는 다운로드한 실제 파일이다. 상대 파일 경로는 bootstrap 기준이다.
 
 ## server.json 속성 설명
 
-실제 입력은 [config/server.json](config/server.json)이다. 이미 합의한 DNS·포트·최초 CA 모드는 채워져 있다. null인 버전은 실제 반입 파일로 확인한다. 패키지 서명 키의 승인 지문은 별도 config/keys 기록에서 읽는다.
+실제 입력은 [config/server/server.json](config/server/server.json)이다. 이미 합의한 DNS·포트·최초 CA 모드는 채워져 있다. null인 버전은 실제 반입 파일로 확인한다. 패키지 서명 키의 승인 지문은 별도 config/keys 기록에서 읽는다.
 
 표의 `<…>`는 설명용 자리표시자이며 그대로 입력하면 안 된다. 예시 버전도 실제 반입 패키지와 대조한다. 아직 확인하지 않은 노드 CA 지문·버전은 JSON의 null을 유지한다. 패키지 서명 지문·번들 해시는 아래 별도 승인 기록에서 관리한다.
 
@@ -56,7 +56,7 @@ rpm -qp --qf '%{NAME} %{VERSION}-%{RELEASE} %{ARCH}\n' bootstrap/packages/rpm/*.
 
 ## 고정 파일 위치와 검증값
 
-새 server.json·agent.json·플랫폼별 Agent JSON에는 파일 위치를 반복 입력하지 않는다.
+관리 서버 입력과 플랫폼별 Agent JSON에는 파일 위치를 반복 입력하지 않는다.
 
 | 자료 | bootstrap 기준 고정 위치 |
 | --- | --- |
@@ -99,7 +99,7 @@ CA는 기존 상태를 재생성하지 않으며 최초 구성 후 전체 상태
 
 ## Agent 설치·인증서 등록
 
-배포용 입력은 **config/agent/{OS}-{버전}-{아키텍처}.json**에서 선택한다. 아래 플랫폼별 목록을 참고한다. [config/agent.json](config/agent.json)은 기존 기본 실행을 위한 Ubuntu 24.04 x86_64 입력으로 보존하며, 플랫폼별 파일과 자동 동기화되거나 병합되지 않는다. 어느 파일이든 대상 노드 한 대의 설치 입력이며 전체 노드 공통의 고정 certname을 뜻하지 않는다.
+배포용 입력은 **config/agent/{OS}-{버전}-{아키텍처}.json**에서 선택한다. 아래 플랫폼별 목록을 참고한다. 루트의 중복 agent.json은 제거했다. Agent 설치·설정에는 --config로 플랫폼 파일을 반드시 지정하며 기본 플랫폼을 자동 선택하지 않는다. 어느 파일이든 대상 노드 한 대의 설치 입력이며 전체 노드 공통의 고정 certname을 뜻하지 않는다.
 
 외부 repo 등록 단계는 없다. OS·CPU가 같은 대상 노드에서 반입한 Agent·의존성 번들을 사용한다.
 예: bootstrap/packages/agent/ubuntu-24.04-x86_64/ 안에 DEB와 SHA256SUMS를 넣는다. Rocky/AL은 별도 폴더에 RPM을 넣는다.
@@ -132,17 +132,17 @@ sha256sum SHA256SUMS
 | puppet_ca_fingerprint | Server1 내장 CA 구성 후 별도 신뢰 경로로 확인할 CA 인증서의 SHA256 지문. GPG 키 지문·ACM 지문과 다름 | `"<내장 CA 인증서의 SHA256 지문>"` — 실제 CA 구성 후 확인 |
 
 ```sh
-bash bootstrap/agent/install.sh
-bash bootstrap/agent/config.sh
+bash bootstrap/agent/install.sh --config bootstrap/config/agent/ubuntu-24.04-x86_64.json
+bash bootstrap/agent/config.sh --config bootstrap/config/agent/ubuntu-24.04-x86_64.json
 ```
 
-기본은 config/agent.json을 읽는 plan이다. 각각 --apply로 설치/설정하며 다른 입력이면 --config로 지정한다.
+각각 --config로 같은 플랫폼 파일을 지정한다. 기본은 plan이며 --apply로 해당 단계를 적용한다.
 계획부터 manifest·모든 파일 해시를 검사한다. apply는 실제 OS/CPU, 패키지 metadata의 arch·Agent 버전도 확인한다.
 RPM은 공개키 지문·모든 RPM 서명도 검사하고 dnf/yum --disablerepo=* 및 localpkg_gpgcheck=1로 설치한다.
 DEB는 해시로 승인한 반입 파일만 전달하고 외부 APT source를 비우며 --no-download로 설치한다. 개별 DEB GPG 서명을 검사한다고 주장하지 않는다.
 OS 의존성 RPM의 승인 키는 사전에 준비하고, 누락 의존성이 있으면 실패를 우회하지 말고 번들을 보충한다.
 단일 번들에 Agent 버전은 하나만 둔다. SHA256SUMS는 모든 설치 패키지를 파일명만으로 정확히 한 번씩 나열한다.
-Role·deploy_env·team·dr_site·puppet_managed는 Foreman 등록/중앙 분류 값이므로 agent.json에 추가하지 않는다.
+Role·deploy_env·team·dr_site·puppet_managed는 Foreman 등록/중앙 분류 값이므로 플랫폼별 Agent JSON에 추가하지 않는다.
 config는 puppet.conf를 작성하고 인증서 bootstrap 명령을 안내한다. 자동 CSR 승인·정기 실행 활성화는 하지 않는다.
 내장 CA 지문 검증·CSR 승인·첫 적용·Foreman Report·두 번째 무변경 성공을 확인한 뒤 정기 실행을 활성화한다.
 패키지 설치 스크립트 자체의 동작/서비스 시작 여부도 테스트 노드에서 확인한다.
@@ -203,7 +203,7 @@ user-data/register-call.sh는 호출 방식이다. 설치와 API 등록·Agent �
 
 ## Rocky 9 x86_64와 반입 RPM 저장소
 
-관리 서버 RPM·GPG 키·정확한 버전은 설치 시작 안내의 표와 config/server.json으로 관리한다.
+관리 서버 RPM·GPG 키·정확한 버전은 설치 시작 안내의 표와 config/server/server.json으로 관리한다.
 PostgreSQL16 AppStream/module 충돌은 사전에 검토한다. installer가 볼 활성 repo도 승인된 내부/반입 저장소로 제한한다.
 외부 제품 repo 템플릿과 managed mode는 제거했다. 받은 release RPM을 등록해 외부 다운로드로 전환하지 않는다.
 
@@ -260,7 +260,7 @@ JAVA_BIN 경로 재확인 → OpenVox 재시작 → 실제 JVM·Catalog/Report �
 문제가 있으면 유지한21로 경로를 되돌려 재시작한다. 패치 downgrade는 이전 RPM·의존성·호환성 검증이 필요하며 DNF history만으로 보장되지 않는다.
 Foreman/플러그인 DB 마이그레이션은 Java/RPM 롤백과 별개이므로 DB·설정·CA 백업과 복원 절차를 따른다.
 
-CA 외부 포트는 ca_port=28140이며 NLB에서 backend8140으로 전달한다. server.json과 agent.json 모두 같은 값을 사용한다. 서버의 28140 서비스를 새로 띄우지 않는다. Smart Proxy puppet_url도 공통DNS:28140으로 설정한다.
+CA 외부 포트는 ca_port=28140이며 NLB에서 backend8140으로 전달한다. server.json과 플랫폼별 Agent JSON 모두 같은 값을 사용한다. 서버의 28140 서비스를 새로 띄우지 않는다. Smart Proxy puppet_url도 공통DNS:28140으로 설정한다.
 
 ## 작업 폴더와 인증서 경로
 

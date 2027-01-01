@@ -5,7 +5,7 @@
 
 ## JSON의 참고용 경로 목록
 
-`bootstrap/config/server.json`의 `directory_reference`에 서비스별 기본 경로를 모았다. 이 항목은 인수인계·구조 확인용이며 **설치 스크립트는 읽지 않는다**.
+`bootstrap/config/server/server.json`의 `directory_reference`에 서비스별 기본 경로를 모았다. 이 항목은 인수인계·구조 확인용이며 **설치 스크립트는 읽지 않는다**.
 값을 바꿔도 디렉터리 생성·서비스 설정·파일 이동이 실행되지 않는다. `worktree_example`은 배치 예시이고 실제 저장소 위치를 설정하는 값이 아니다.
 현재 새 입력에서 경로를 지정하는 항목은 service_tls_paths다. RPM·Agent 번들·공개키는 고정 위치에서 찾으며, 기존 repositories.local_path·repository_key_files는 호환용이다.
 특히 인증서 사본을 변경할 때는 참고 목록 대신 `service_tls_paths`를 수정한다. 참고 목록은 기본값이므로 사용자 지정/설치 결과와 다를 수 있다.
@@ -15,7 +15,7 @@
 | 구분 | 경로 예시 | 변경 방법 |
 | --- | --- | --- |
 | 저장소 작업 폴더 | /opt/foreman-puppet 또는 /data/foreman-puppet | 프로젝트 전체를 공백 없는 원하는 경로에 복사 |
-| 설치 입력 | 작업 폴더/bootstrap/config/server.json | 직접 편집. 다른 파일이면 실행 시 --config 지정 |
+| 설치 입력 | 작업 폴더/bootstrap/config/server/server.json | 직접 편집. 다른 파일이면 실행 시 --config 지정 |
 | 반입 관리 서버 RPM | 작업 폴더/bootstrap/packages/rpm | 새 입력의 기본 고정 위치. 기존 repositories.local_path는 호환용 |
 | 서비스 인증서 사본 | 아래 TLS 표 | service_tls_paths로 디렉터리 지정 |
 | RPM 프로그램·기본 설정 | /usr·/etc·/opt/puppetlabs 등 | 패키지에 정해짐. 저장소 이동이나 JSON으로 설치 prefix를 변경하지 않음 |

@@ -3,9 +3,9 @@
 set -euo pipefail
 export LC_ALL=C
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
-input=$root/config/server.json
+input=$root/config/server/server.json
 apply=false
-usage() { echo 'Usage: server/repo.sh [--config INPUT.json] [--apply] (default: plan, config/server.json)'; }
+usage() { echo 'Usage: server/repo.sh [--config INPUT.json] [--apply] (default: plan, config/server/server.json)'; }
 while (($#)); do
   case $1 in
     --help|-h) usage; exit 0;;
@@ -15,7 +15,7 @@ while (($#)); do
   esac
 done
 command -v jq >/dev/null || { echo 'jq is required' >&2; exit 1; }
-[[ -f $input ]] || { echo "Prepare $root/config/server.json and fill it first" >&2; exit 1; }
+[[ -f $input ]] || { echo "Prepare $root/config/server/server.json and fill it first" >&2; exit 1; }
 jq -e 'type == "object"' "$input" >/dev/null
 get() { jq -r "$1 // empty" "$input"; }
 errors=(); operations='[]'

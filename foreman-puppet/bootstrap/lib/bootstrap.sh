@@ -7,9 +7,9 @@ action=${1:-}; shift || true
 case $action in agent-install) exec bash "$root/lib/agent-install.sh" "$@";; esac
 usage() {
   if [[ $action == agent-* ]]; then
-    echo "Usage: $action [--config INPUT.json] [--apply] (default: read-only plan, config/agent.json)"
+    echo "Usage: $action --config bootstrap/config/agent/PLATFORM.json [--apply] (default: read-only plan; explicit Agent input required)"
   else
-    echo "Usage: $action [--config INPUT.json] [--apply] (default: read-only plan, bootstrap/config/server.json)"
+    echo "Usage: $action [--config INPUT.json] [--apply] (default: read-only plan, bootstrap/config/server/server.json)"
   fi
 }
 input=; apply=false
@@ -22,7 +22,11 @@ while (($#)); do
   esac
 done
 if [[ -z $input ]]; then
-  input=$root/config/server.json; [[ $action != agent-config ]] || input=$root/config/agent.json
+  if [[ $action == agent-config ]]; then
+    echo 'Select an Agent platform with --config bootstrap/config/agent/PLATFORM.json' >&2
+    exit 2
+  fi
+  input=$root/config/server/server.json
 fi
 [[ -n $input && -f $input ]] || { usage >&2; exit 1; }
 case $action in
@@ -75,7 +79,7 @@ if [[ $action == foreman-install || $action == openvox-install ]]; then
 fi
 case $action in foreman-install) package_file=foreman.json;; openvox-install) package_file=openvox-server.json;; esac
   pins='{}'
-  mapfile -t packages < <(jq -er '.[]' "$root/config/package-lists/$package_file")
+  mapfile -t packages < <(jq -er '.[]' "$root/config/server/package-lists/$package_file")
   ((${#packages[@]})) || error 'Package list is empty'
   for package in "${packages[@]}"; do
     [[ $package =~ ^[a-z0-9][a-z0-9+._-]*$ ]] || { error 'Invalid package list'; continue; }

@@ -62,7 +62,7 @@ module Bootstrap
 
   def self.merge_ini(existing, candidate)
     incoming = ini(candidate)
-    raise 'Agent template must contain only [main]' unless incoming.keys == ['main']
+    raise 'Generated Agent settings must contain only [main]' unless incoming.keys == ['main']
     current = ini(existing)
     current.each do |section, settings|
       raise "Conflicting puppet.conf section: #{section}" if section != 'main' && !(settings.keys & incoming['main'].keys).empty?
@@ -148,17 +148,48 @@ module Bootstrap
       errors << 'Unsupported architecture' unless %w[x86_64 aarch64].include?(arch)
       errors << 'Management server requires Rocky 9 x86_64' unless action == 'agent-config' || [id, version, arch] == %w[rocky 9 x86_64]
     end
-    def render(name, values)
-      result = File.read(File.join(config_root, name)).gsub(/\{\{([a-z][a-z0-9_]*)\}\}/) do
-        key = Regexp.last_match(1)
-        raise "Unknown template variable: #{key}" unless values.key?(key)
-        values[key].nil? ? "<unset:#{key}>" : values[key].to_s
-      end
-      raise 'Unresolved template expression' if result.include?('{{') || result.include?('}}')
-      result
+    # Native service settings are built from validated JSON values and shared defaults.
+    def agent_settings(v)
+      { 'server' => v['puppet_fqdn'], 'ca_server' => v['ca_fqdn'], 'ca_port' => v['ca_port'].to_s,
+        'certname' => v['certname'], 'environment' => v['puppet_environment'],
+        'certificate_revocation' => 'chain', 'runinterval' => '30m', 'splay' => 'true', 'splaylimit' => '30m',
+        'usecacheonfailure' => 'false', 'use_cached_catalog' => 'false', 'report' => 'true', 'show_diff' => 'false',
+        'waitforcert' => '0', 'http_connect_timeout' => '30', 'http_read_timeout' => '120' }
+    end
+    def server_answers(v)
+      {
+        'foreman' => {
+          'server_port' => 80, 'ssl' => true, 'server_ssl_port' => 443, 'server_ssl_verify_client' => 'optional',
+          'db_manage' => true, 'db_host' => 'localhost', 'servername' => v['foreman_fqdn'],
+          'serveraliases' => [v['host_fqdn'], v['foreman_service_fqdn']],
+          'foreman_url' => 'https://' + v['foreman_fqdn'],
+          'server_ssl_ca' => v['ca_cert'], 'server_ssl_cert' => v['host_cert'], 'server_ssl_key' => v['host_key']
+        },
+        'foreman::plugin::puppet' => true,
+        'puppet' => {
+          'client_package' => 'openvox-agent', 'server_package' => 'openvox-server', 'manage_packages' => false,
+          'server' => true, 'server_ca' => true, 'autosign' => false,
+          'dns_alt_names' => [v['puppet_fqdn'], v['ca_fqdn']], 'ca_server' => v['ca_fqdn'], 'ca_port' => v['ca_port'],
+          'runmode' => 'none', 'server_certname' => v['puppet_certname'], 'client_certname' => v['puppet_certname'],
+          'ssldir' => SSL, 'server_ssl_dir' => SSL, 'server_ssl_key_manage' => true,
+          'server_foreman' => true, 'server_foreman_facts' => true, 'server_reports' => ['foreman'],
+          'server_foreman_url' => 'https://' + v['foreman_service_fqdn'] + ':7443',
+          'server_foreman_ssl_ca' => v['puppet_ca_cert'], 'server_foreman_ssl_cert' => v['puppet_host_cert'],
+          'server_foreman_ssl_key' => v['puppet_host_key']
+        },
+        'foreman_proxy' => {
+          'foreman_base_url' => 'https://' + v['foreman_service_fqdn'] + ':7443', 'ssl' => true, 'http' => false,
+          'ssl_ca' => v['proxy_ca_cert'], 'ssl_cert' => v['proxy_host_cert'], 'ssl_key' => v['proxy_host_key'],
+          'puppet' => true, 'puppetca' => true, 'puppetca_provider' => 'puppetca_http_api',
+          'puppet_url' => 'https://' + v['ca_fqdn'] + ':' + v['ca_port'].to_s,
+          'puppet_ssl_ca' => v['proxy_puppet_ca_cert'], 'puppet_ssl_cert' => v['proxy_puppet_host_cert'],
+          'puppet_ssl_key' => v['proxy_puppet_host_key'], 'register_in_foreman' => false,
+          'dns' => false, 'dhcp' => false, 'tftp' => false
+        }
+      }
     end
     def packages
-      ['foreman.json', 'openvox-server.json'].flat_map { |name| JSON.parse(File.read(File.join(config_root, 'package-lists', name))) }
+      ['foreman.json', 'openvox-server.json'].flat_map { |name| JSON.parse(File.read(File.join(config_root, 'server', 'package-lists', name))) }
     end
     def service_directory(key, fallback)
       path = get('service_tls_paths.' + key) || fallback
@@ -209,14 +240,14 @@ module Bootstrap
         %w[deploy_env team dr_site tls].each { |key| errors << "Remove legacy #{key}; central parameters/internal CA are used" if cfg.key?(key) }
         fingerprint = need('puppet_ca_fingerprint', /\A(?:[A-Fa-f0-9]{2}:){31}[A-Fa-f0-9]{2}\z/)
         v = { 'puppet_fqdn' => host('puppet_fqdn'), 'ca_fqdn' => host('ca_fqdn'), 'certname' => host('certname'), 'puppet_environment' => env, 'ca_port' => ca_port }
-        text = render('agent/puppet.conf.tmpl', v)
+        text = "[main]\n" + agent_settings(v).map { |key, value| "#{key} = #{value}\n" }.join
         settings = Bootstrap.ini(text)
-        raise 'Agent template must contain only [main]' unless settings.keys == ['main']
+        raise 'Generated Agent settings must contain only [main]' unless settings.keys == ['main']
         { 'server' => v['puppet_fqdn'], 'ca_server' => v['ca_fqdn'], 'ca_port' => v['ca_port'].to_s, 'certname' => v['certname'], 'environment' => env,
           'waitforcert' => '0', 'usecacheonfailure' => 'false', 'certificate_revocation' => 'chain' }.each do |key, value|
           errors << "Required Agent setting: #{key}" unless settings['main'][key] == value
         end
-        operations << { type: 'puppetconf', content: text, path: PUPPET_CONF, source: 'config/agent/puppet.conf.tmpl' }
+        operations << { type: 'puppetconf', content: text, path: PUPPET_CONF, source: 'json' }
         operations << { type: 'bootstrap_instructions', ca_fingerprint: fingerprint,
                         argv: ['/opt/puppetlabs/bin/puppet', 'ssl', 'bootstrap', '--ca-fingerprint', fingerprint, '--waitforcert', '0'],
                         automatic_execution: false }
@@ -224,7 +255,7 @@ module Bootstrap
         v = values
         errors << 'Only the first single server can enable this CA; CA identity must match host FQDN' unless v['puppet_certname'] == v['host_fqdn']
         errors << 'Use ca_mode=internal_primary for the initial single server' unless get('ca_mode') == 'internal_primary'
-        errors << 'Remove legacy installer argument lists; edit native YAML templates' if cfg.key?('installer')
+        errors << 'Remove legacy installer argument lists; use JSON installation inputs' if cfg.key?('installer')
         baselines = JSON.parse(File.read(File.join(config_root, 'versions.json')))
         packages.each do |package|
           pin = need('package_versions.' + package, /\A[A-Za-z0-9.+:~_-]+\z/)
@@ -239,13 +270,7 @@ module Bootstrap
         else
           tls = service_tls
           v.merge!(tls)
-          overlay = {}
-          sources = %w[server/foreman.answers.yaml.tmpl server/openvox.answers.yaml.tmpl]
-          sources.each do |name|
-            part = Bootstrap.yaml(render(name, v))
-            raise 'Server templates overlap' unless (part.keys & overlay.keys).empty?
-            overlay.merge!(part)
-          end
+          overlay = server_answers(v)
           required = { 'puppet' => { 'server' => true, 'server_ca' => true, 'autosign' => false, 'manage_packages' => false,
                                      'client_package' => 'openvox-agent', 'server_package' => 'openvox-server',
                                      'ca_server' => v['ca_fqdn'], 'ca_port' => v['ca_port'],
@@ -261,10 +286,10 @@ module Bootstrap
           end
           overlay.each_value do |settings|
             next unless settings.is_a?(Hash)
-            errors << 'Keep credentials out of public templates' if settings.keys.any? { |key| key.match?(/password|oauth_consumer_(key|secret)/) }
+            errors << 'Keep credentials out of generated answers' if settings.keys.any? { |key| key.match?(/password|oauth_consumer_(key|secret)/) }
           end
           operations << { type: 'installer', path: ANSWERS, argv: ['foreman-installer', '--scenario', 'foreman'], answers_overlay: overlay,
-                          sources: sources.map { |name| 'config/' + name }, service_tls: tls, internal_tls: !cfg.key?('tls') }
+                          sources: ['json'], service_tls: tls, internal_tls: !cfg.key?('tls') }
         end
       end
       self

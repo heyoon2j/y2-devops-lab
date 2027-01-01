@@ -5,12 +5,13 @@ project=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 root=$tmp/bootstrap
-mkdir -p "$root"/{lib,agent,server,config/keys,config/agent,config/package-lists,packages/rpm/repodata}
+mkdir -p "$root"/{lib,agent,server,config/keys,config/agent,config/server/package-lists,packages/rpm/repodata}
 cp "$project"/bootstrap/lib/*.sh "$root/lib/"
-cp "$project"/bootstrap/agent/install.sh "$root/agent/"
+cp "$project"/bootstrap/agent/{install,config}.sh "$root/agent/"
 cp "$project"/bootstrap/server/{repo,openvox-install,foreman-install}.sh "$root/server/"
-cp "$project"/bootstrap/config/{versions,server}.json "$root/config/"
-cp "$project"/bootstrap/config/package-lists/*.json "$root/config/package-lists/"
+cp "$project"/bootstrap/config/versions.json "$root/config/"
+cp "$project"/bootstrap/config/server/server.json "$root/config/server/"
+cp "$project"/bootstrap/config/server/package-lists/*.json "$root/config/server/package-lists/"
 printf 'plan fixture only; never a public key\n' > "$root/config/keys/foreman.pub"
 cp "$root/config/keys/foreman.pub" "$root/config/keys/openvox.pub"
 printf 'A%.0s' {1..40} > "$root/config/keys/foreman.fingerprint"
@@ -20,6 +21,13 @@ printf 'plan fixture only; never install\n' > "$root/packages/rpm/fixture.rpm"
 ready() { jq -e '.mode == "plan" and .unresolved == []' "$1" >/dev/null; }
 blocked() { jq -e '.mode == "plan" and (.unresolved | length > 0)' "$1" >/dev/null; }
 agent_plan() { bash "$root/agent/install.sh" --config "$root/config/input.json" > "$tmp/agent-plan.json"; }
+# Agent stages must never silently pick an OS/CPU when the caller omitted --config.
+for stage in install config; do
+  if bash "$root/agent/$stage.sh" > "$tmp/no-input.out" 2> "$tmp/no-input.err"; then
+    echo "Agent $stage accepted an implicit platform" >&2; exit 1
+  fi
+  grep -q -- '--config' "$tmp/no-input.err"
+done
 # All declared OS/CPU combinations derive bundle and approval paths from JSON metadata.
 count=0
 for input in "$project"/bootstrap/config/agent/*.json; do
@@ -64,7 +72,7 @@ jq '.packages.path="../escape"' "$tmp/legacy.json" > "$tmp/bad.json"
 bash "$root/agent/install.sh" --config "$tmp/bad.json" > "$tmp/legacy-plan.json"
 blocked "$tmp/legacy-plan.json"
 # Management stages use fixed RPM/key paths and separate fingerprint approvals.
-bash "$root/server/repo.sh" > "$tmp/repo-plan.json"; ready "$tmp/repo-plan.json"
+(cd /; bash "$root/server/repo.sh") > "$tmp/repo-plan.json"; ready "$tmp/repo-plan.json"
 jq -e --arg path "$root/config/keys/foreman.pub" '.operations[0].path == $path' "$tmp/repo-plan.json" >/dev/null
 jq -e --arg path "file://$root/packages/rpm" '.operations[-1].content | contains($path)' "$tmp/repo-plan.json" >/dev/null
 bash "$root/server/openvox-install.sh" > "$tmp/install-plan.json"; ready "$tmp/install-plan.json"
@@ -78,7 +86,7 @@ bash "$root/server/repo.sh" > "$tmp/repo-plan.json"; blocked "$tmp/repo-plan.jso
 rm "$root/config/keys/foreman.fingerprint"; cp "$tmp/approved-fingerprint" "$root/config/keys/foreman.fingerprint"
 # An explicitly configured legacy .asc filename remains supported.
 cp "$root/config/keys/foreman.pub" "$root/config/keys/foreman.asc"
-jq '.repository_key_files={foreman:"config/keys/foreman.asc"}' "$root/config/server.json" > "$tmp/legacy-server.json"
+jq '.repository_key_files={foreman:"config/keys/foreman.asc"}' "$root/config/server/server.json" > "$tmp/legacy-server.json"
 bash "$root/server/repo.sh" --config "$tmp/legacy-server.json" > "$tmp/repo-plan.json"; ready "$tmp/repo-plan.json"
 jq -e --arg path "$root/config/keys/foreman.asc" '.operations[0].path == $path' "$tmp/repo-plan.json" >/dev/null
 # RPM Agent must have approved key/fingerprint files even though the bundle manifest matches.

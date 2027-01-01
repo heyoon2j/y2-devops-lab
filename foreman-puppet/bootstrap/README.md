@@ -42,7 +42,7 @@ installer·Proxy의 5.0.1-1.el9.noarch RPM은 [공식 목록](https://yum.thefor
 ## 2. 서버에 올릴 파일
 
 패키지는 **foreman-puppet/bootstrap/packages/**, 공개키는 **bootstrap/config/keys/**에 넣는다. 별도의 foreman-setup 폴더는 만들지 않는다.
-Git으로 관리하는 설정 원본(config)과 설치 입력(config/server.json)·공개키(config/keys)·반입 패키지(packages)를 구분한다.
+Git으로 관리하는 설정 원본(config)과 설치 입력(config/server/server.json)·공개키(config/keys)·반입 패키지(packages)를 구분한다.
 
 ```text
 foreman-puppet/                         # 전체를 서버의 /opt/foreman-puppet 에 복사
@@ -55,8 +55,11 @@ foreman-puppet/                         # 전체를 서버의 /opt/foreman-puppe
     │   └── configure.sh               # 서비스 설정
     ├── config/                        # 설정 원본과 실제 입력
     │   ├── keys/                      # 공개키와 승인 주 지문
-    │   ├── server.json                # 직접 편집하는 설치 입력
-    │   └── ...                        # Git으로 관리하는 패키지 목록·템플릿
+    │   ├── server/                    # 관리 서버 설정
+    │   │   ├── server.json            # 직접 편집하는 설치 입력
+    │   │   └── package-lists/         # 관리 서버 설치 패키지 이름
+    │   ├── agent/                     # OS·버전·CPU별 Agent JSON
+    │   └── versions.json              # 공통 제품 버전 기준
     ├── lib/                           # 실행기 내부 구현
     └── packages/                      # 다운로드한 설치 재료 — README 외 Git 제외
         ├── rpm/                       # 관리 서버 RPM·의존성 + repodata/
@@ -91,7 +94,7 @@ ls bootstrap/server/repo.sh
 ls bootstrap/packages/rpm/*.rpm
 ```
 
-실제 입력은 아래 5번에서 bootstrap/config/server.json을 직접 편집한다.
+실제 입력은 아래 5번에서 bootstrap/config/server/server.json을 직접 편집한다.
 내부 HTTPS는 ca-init이 OpenVox 내장 CA로 발급한 Server1 인증서를 재사용한다. 별도 서비스 CA/인증서를 수동 반입하지 않는다.
 GPG 키는 패키지 검증용이고 이 서비스 인증서와 다르다. 개인키·PAT·비밀번호는 공통 번들이나 Git에 넣지 않는다.
 NLB 웹용 ACM과 내부 OpenVox CA는 별개다. CA 서명용 개인키는 서비스에 배포하지 않는다.
@@ -129,14 +132,14 @@ installer 내부 추가 설치에는 bootstrap의 DNF 인자가 전달되지 않
 
 ## 5. 입력 작성
 
-속성 전체 설명은 [server.json 속성](REFERENCE.md#serverjson-속성-설명)과 [agent.json 속성·설치](REFERENCE.md#agent-설치인증서-등록)를 참고한다.
+속성 전체 설명은 [server.json 속성](REFERENCE.md#serverjson-속성-설명)과 [Agent JSON 속성·설치](REFERENCE.md#agent-설치인증서-등록)를 참고한다.
 
 ```sh
-chmod 600 bootstrap/config/server.json
+chmod 600 bootstrap/config/server/server.json
 ```
 
-**명령 실행 전에** bootstrap/config/server.json을 직접 편집한다. 복사 단계는 없다.
-이 JSON은 설치 스크립트가 읽는 입력 파일이며 템플릿이 아니다. config/server/*.tmpl은 입력값으로 실제 서비스 설정을 만드는 템플릿이다. --config는 이 파일을 읽는 옵션이며 파일을 생성하지 않는다.
+**명령 실행 전에** bootstrap/config/server/server.json을 직접 편집한다. 복사 단계는 없다.
+이 JSON이 설치·설정 생성의 입력 원본이다. 별도 .tmpl 파일 없이 실행기가 JSON 값과 기본 운영 정책으로 실제 Foreman/OpenVox answers와 Agent puppet.conf를 생성한다. --config는 준비된 JSON을 읽는 옵션이며 입력 파일을 생성하지 않는다.
 
 | 입력 | 채울 값 |
 | --- | --- |
@@ -162,7 +165,7 @@ PostgreSQL 16 AppStream 제공·기존 module/DB 충돌을 확인한다. 스크�
 bash bootstrap/server/repo.sh
 ```
 
-관리 서버의 repo/install/CA/config 명령은 모두 bootstrap/config/server.json을 기본 입력으로 읽는다. 다른 입력이면 --config 경로를 명시한다. 기존 파일은 자동 생성하거나 덮어쓰지 않는다.
+관리 서버의 repo/install/CA/config 명령은 모두 bootstrap/config/server/server.json을 기본 입력으로 읽는다. 다른 입력이면 --config 경로를 명시한다. 기존 파일은 자동 생성하거나 덮어쓰지 않는다.
 기본은 plan이며 아무것도 설치하지 않는다. unresolved가 비었는지 확인한 뒤 root로 적용한다.
 
 ```sh
@@ -250,11 +253,17 @@ Server1용 ca-init/configure를 CA2 승격에 그대로 재실행하지 않는�
 ## 플랫폼별 Agent 설정 파일
 
 대상 노드 설치 입력은 `bootstrap/config/agent/{OS}-{버전}-{아키텍처}.json`을 선택해 install.sh와 config.sh 양쪽에 --config로 전달한다.
-파일 목록·버전 예외·노드별 입력은 [플랫폼별 Agent JSON 선택](REFERENCE.md#플랫폼별-agent-json-선택)을 따른다. 기본 agent.json은 호환용으로 보존하며 선택 파일과 자동 병합되지 않는다.
+파일 목록·버전 예외·노드별 입력은 [플랫폼별 Agent JSON 선택](REFERENCE.md#플랫폼별-agent-json-선택)을 따른다. 중복 agent.json은 제거했으며 Agent 설치·설정에는 --config가 필수다.
 
 ## JSON에서 제거한 파일 위치 입력
 
-새 입력에는 repository_keys·repository_key_files·packages·repositories.local_path를 쓰지 않는다.
+관리 서버·플랫폼별 Agent 입력에는 repository_keys·repository_key_files·packages·repositories.local_path를 쓰지 않는다.
 관리 서버 RPM은 bootstrap/packages/rpm, Agent 번들은 bootstrap/packages/agent/<OS>-<버전>-<아키텍처>, 공개키는 bootstrap/config/keys에서 자동으로 찾는다.
 승인 지문은 config/keys/<제품>.fingerprint, 승인 번들 해시는 config/agent/<플랫폼>.manifest.sha256에서 읽는다. 파일 위치 생략은 서명·무결성 검증 생략을 뜻하지 않는다.
 이전 JSON의 명시적 경로·검증값은 호환용으로 지원하며 새 파일과 자동으로 병합하지 않는다. 자세한 준비 방법은 [설치 상세](REFERENCE.md#고정-파일-위치와-검증값)와 [키 안내](config/keys/README.md)를 따른다.
+
+## 이전 config 배치에서 업데이트할 때
+
+관리 서버 기본 입력은 config/server.json에서 config/server/server.json으로 이동했다. 서버 전용 패키지 이름 목록도 config/server/package-lists/로 모았다.
+기존 사용자 수정본은 백업·대조해 새 경로로 이관한다. Agent의 중복 config/agent.json은 제거했으므로 플랫폼 JSON을 --config로 명시한다.
+기존 private JSON은 임의 경로에 보관해 --config로 직접 지정할 수 있다. 자동 탐색·자동 병합은 하지 않는다. [config 구조 안내](config/README.md)를 참고한다.

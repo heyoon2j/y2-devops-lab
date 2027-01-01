@@ -3,15 +3,17 @@
 set -euo pipefail
 export LC_ALL=C
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
-input=$root/config/agent.json; apply=false
+input=; apply=false
 while (($#)); do
   case $1 in
-    --help|-h) echo 'Usage: agent/install.sh [--config INPUT.json] [--apply] (default: plan, config/agent.json)'; exit 0;;
+    --help|-h) echo 'Usage: agent/install.sh --config bootstrap/config/agent/PLATFORM.json [--apply] (default: plan; explicit input required)'; exit 0;;
     --config) [[ $# -ge 2 ]] || exit 2; input=$2; shift 2;;
     --apply) apply=true; shift;;
     *) echo "Unknown argument: $1" >&2; exit 2;;
   esac
 done
+[[ -n $input ]] || { echo 'Select an Agent platform with --config bootstrap/config/agent/PLATFORM.json' >&2; exit 2; }
+[[ -f $input ]] || { echo "Agent input not found: $input" >&2; exit 1; }
 command -v jq >/dev/null || { echo 'jq is required' >&2; exit 1; }
 jq -e 'type == "object"' "$input" >/dev/null
 get() { jq -r "$1 // empty" "$input"; }

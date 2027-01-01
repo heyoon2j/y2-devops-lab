@@ -90,13 +90,13 @@ Dir.mktmpdir('repo-test-', File.join(ROOT, 'packages')) do |dir|
     key = name == 'rubygem-foreman_puppet' ? 'foreman-puppet-plugin' : name
     cfg['package_versions'][name] = baseline.fetch(key, '16.0') + '-1.el9'
   end
-  # Copy only executable sources to exercise default config/server.json from another cwd.
+  # Copy only executable sources to exercise default config/server/server.json from another cwd.
   Dir.mktmpdir do |isolated|
     %w[server lib config].each { |name| FileUtils.cp_r(File.join(ROOT, name), isolated) }
     FileUtils.mkdir_p(File.join(isolated, 'config'))
     copy = Marshal.load(Marshal.dump(cfg))
     copy['repositories']['local_path'] = repo
-    File.write(File.join(isolated, 'config/server.json'), JSON.generate(copy))
+    File.write(File.join(isolated, 'config/server/server.json'), JSON.generate(copy))
     %w[foreman-install openvox-install].each do |name|
       out, err, status = Open3.capture3('bash', File.join(isolated, "server/#{name}.sh"), chdir: '/')
       check(status.success?, "Default management input failed: #{err}")
@@ -105,10 +105,10 @@ Dir.mktmpdir('repo-test-', File.join(ROOT, 'packages')) do |dir|
       args = result['operations'][0]['repository_args']
       check(args.include?("--setopt=foreman-import.baseurl=file://#{repo}") && args.include?('--disablerepo=*'), 'Local product repository not enforced')
       bad = Marshal.load(Marshal.dump(copy)); bad['repositories']['mode'] = 'managed'
-      File.write(File.join(isolated, 'config/server.json'), JSON.generate(bad))
+      File.write(File.join(isolated, 'config/server/server.json'), JSON.generate(bad))
       out, = Open3.capture3('bash', File.join(isolated, "server/#{name}.sh"))
       check(!JSON.parse(out)['unresolved'].empty?, 'Management installer accepted external repository mode')
-      File.write(File.join(isolated, 'config/server.json'), JSON.generate(copy))
+      File.write(File.join(isolated, 'config/server/server.json'), JSON.generate(copy))
     end
   end
   File.delete(File.join(repo, 'repodata/repomd.xml'))
@@ -230,23 +230,21 @@ check(overlay['foreman']['foreman_url'] == 'https://foreman.dev.internal', 'Publ
 check(overlay['foreman']['serveraliases'].include?('mgmt.dev.internal') && overlay['foreman']['serveraliases'].include?('foreman-svc.dev.internal'), 'Internal vhost aliases missing')
 check(overlay['puppet']['server_foreman_url'] == 'https://foreman-svc.dev.internal:7443', 'ENC/Facts/Reports must use TCP 7443')
 check(overlay['foreman_proxy']['foreman_base_url'] == 'https://foreman-svc.dev.internal:7443', 'Proxy must use TCP 7443')
-Dir.mktmpdir do |dir|
-  FileUtils.cp_r(File.join(ROOT, 'config'), dir)
-  config_root = File.join(dir, 'config')
-  template = File.join(config_root, 'server/openvox.answers.yaml.tmpl')
-  File.write(template, File.read(template).gsub('https://{{foreman_service_fqdn}}:7443', 'https://{{foreman_fqdn}}'))
-  check(!Bootstrap::Plan.new(fixture, 'openvox-config', config_root: config_root).build.errors.empty?, 'Service mTLS accidentally routed through terminating NLB')
+wrong_service_plan = Class.new(Bootstrap::Plan) do
+  def server_answers(values)
+    super.tap { |answers| answers['puppet']['server_foreman_url'] = 'https://' + values['foreman_fqdn'] }
+  end
 end
+check(!wrong_service_plan.new(fixture, 'openvox-config').build.errors.empty?, 'Service mTLS accidentally routed through terminating NLB')
 check(!Bootstrap::Plan.new(fixture.merge('foreman_service_fqdn' => nil), 'openvox-config').build.errors.empty?, 'Missing internal service DNS accepted')
 check(!Bootstrap::Plan.new(fixture.reject { |key, _| key == 'foreman_service_fqdn' }, 'openvox-config').build.errors.empty?, 'Missing internal service DNS accepted')
 check(!Bootstrap::Plan.new(fixture.reject { |key, _| key == 'foreman_service_fqdn' }, 'openvox-config').build.errors.empty?, 'Missing 7443 service DNS accepted')
-Dir.mktmpdir do |dir|
-  FileUtils.cp_r(File.join(ROOT, 'config'), dir)
-  config_root = File.join(dir, 'config')
-  template = File.join(config_root, 'server/foreman.answers.yaml.tmpl')
-  File.write(template, File.read(template).gsub("  - '{{foreman_service_fqdn}}'\n", ''))
-  check(!Bootstrap::Plan.new(fixture, 'openvox-config', config_root: config_root).build.errors.empty?, 'Missing service vhost alias accepted')
+missing_alias_plan = Class.new(Bootstrap::Plan) do
+  def server_answers(values)
+    super.tap { |answers| answers['foreman']['serveraliases'].delete(values['foreman_service_fqdn']) }
+  end
 end
+check(!missing_alias_plan.new(fixture, 'openvox-config').build.errors.empty?, 'Missing service vhost alias accepted')
 # The AWS YAML is a plan, not an AWS mutation. Keep its protocols consistent
 # with client URLs: TLS web listener to HTTP backend, TCP service/compiler passthrough.
 topology = Bootstrap.yaml(File.read(File.expand_path('../docs/architecture/dev-plan.yaml', __dir__)))
@@ -263,20 +261,16 @@ init = Bootstrap::Plan.new(fixture, 'ca-init').build
 check(init.errors.empty? && init.operations.first[:argv].include?('setup'), 'CA init plan missing')
 check(init.operations.first[:argv].last.include?('ca.dev.internal'), 'CA SAN missing')
 
-# Native source changes drive configuration without edits to implementation.
-Dir.mktmpdir do |dir|
-  FileUtils.cp_r(File.join(ROOT, 'config'), dir)
-  saved = Bootstrap::CONFIG
-  Bootstrap.send(:remove_const, :CONFIG); Bootstrap.const_set(:CONFIG, File.join(dir, 'config'))
-  begin
-    file = File.join(Bootstrap::CONFIG, 'agent/puppet.conf.tmpl')
-    File.write(file, File.read(file).sub('runinterval = 30m', 'runinterval = 60m'))
-    changed = Bootstrap::Plan.new(fixture(agent: true), 'agent-config').build
-    check(changed.operations.first[:content].include?('runinterval = 60m'), 'Template is not authoritative')
-  ensure
-    Bootstrap.send(:remove_const, :CONFIG); Bootstrap.const_set(:CONFIG, saved)
-  end
-end
+# Configuration is generated from JSON with no external .tmpl dependency.
+check(Dir.glob(File.join(ROOT, 'config', '**', '*.tmpl')).empty?, 'Removed native templates reappeared')
+agent_input = fixture(agent: true).merge('certname' => 'changed.dev.internal', 'puppet_environment' => 'production')
+changed_agent = Bootstrap::Plan.new(agent_input, 'agent-config').build
+check(changed_agent.errors.empty?, "JSON Agent input rejected: #{changed_agent.errors}")
+changed_settings = Bootstrap.ini(changed_agent.operations.first[:content]).fetch('main')
+check(changed_settings['certname'] == 'changed.dev.internal' && changed_settings['environment'] == 'production', 'JSON values did not reach Agent configuration')
+check(changed_settings.values_at('runinterval', 'splay', 'splaylimit', 'use_cached_catalog', 'report', 'show_diff', 'http_connect_timeout', 'http_read_timeout') ==
+      %w[30m true 30m false true false 30 120], 'Agent operational defaults changed')
+check(changed_agent.operations.first[:source] == 'json' && server.operations.first[:sources] == ['json'], 'Configuration still depends on external templates')
 
 # Default internal service TLS derives from the CA-issued node identity, without extra JSON paths.
 builtin = fixture.reject { |key, _| key == 'tls' }
@@ -408,4 +402,4 @@ Dir.mktmpdir do |dir|
   out, = Open3.capture3(env.merge('TEST_CA_IP' => '10.1.0.10'), 'bash', script, *args)
   check(out.include?('FAIL Service DNS bypasses NLB'), 'CA DNS bypasses selected CA listener')
 end
-puts 'Passed: 7 wrappers; all stages plan-only; 7 OS x 2 architectures; exact pins; internal CA/manual approval/trust anchor; native templates; merge/guards; timeout; NLB/backend TLS and DNS roles.'
+puts 'Passed: 7 wrappers; all stages plan-only; 7 OS x 2 architectures; exact pins; internal CA/manual approval/trust anchor; JSON-generated native settings; merge/guards; timeout; NLB/backend TLS and DNS roles.'
