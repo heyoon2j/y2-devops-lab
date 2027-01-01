@@ -8,10 +8,6 @@
   "foreman_fqdn": "foreman.zootopia.test.internal",
   "puppet_fqdn": "foreman.zootopia.test.internal",
   "puppet_certname": "server1.test.internal",
-  "repository_keys": {
-    "foreman": null,
-    "openvox": "0E26429987002418F9513F2A5FB999C2D62FF3D9"
-  },
   "package_versions": {
     "foreman": "5.0.1-1.el9",
     "foreman-installer": "5.0.1-1.el9",
@@ -29,12 +25,7 @@
     "enabled_ids": [
       "foreman-import"
     ],
-    "local_id": "foreman-import",
-    "local_path": "packages/rpm"
-  },
-  "repository_key_files": {
-    "foreman": "packages/keys/foreman.asc",
-    "openvox": "packages/keys/openvox.asc"
+    "local_id": "foreman-import"
   },
   "ca_port": 28140,
   "service_tls_paths": {

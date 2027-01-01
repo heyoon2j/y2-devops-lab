@@ -30,10 +30,25 @@ pin=$(get '.package_versions["openvox-agent"]')
 baseline_key=openvox-agent; [[ $os/$version != amzn/2 ]] || baseline_key=amazon2-agent
 baseline=$(jq -r --arg key "$baseline_key" '.[$key]' "$root/config/versions.json")
 [[ $pin =~ ^[A-Za-z0-9.+:~_-]+$ && ( $pin == "$baseline" || $pin == "$baseline-"* ) ]] || error "Set exact openvox-agent version based on $baseline"
-bundle=$(path "$(get .packages.path)") || { bundle=''; error 'Set packages.path to the imported OS/CPU bundle'; }
+# Select artifacts from the declared OS/CPU, not the caller's current directory.
+platform=$os-$version-$arch
+bundle_path=$(get .packages.path)
+if [[ -z $bundle_path ]]; then
+  if [[ $platform =~ ^(ubuntu|rocky|amzn)-[0-9]+(\.[0-9]+)?-(x86_64|aarch64)$ ]]; then
+    bundle_path=packages/agent/$platform
+  else
+    error 'Invalid Agent platform for artifact selection'
+  fi
+fi
+bundle=$(path "$bundle_path") || { bundle=''; error 'Invalid Agent bundle path'; }
 [[ -d $bundle && ! -L $bundle ]] || error 'Imported Agent bundle is missing or a symlink'
 manifest_pin=$(get .packages.manifest_sha256)
-[[ $manifest_pin =~ ^[a-fA-F0-9]{64}$ ]] || error 'Set packages.manifest_sha256 from the approved download bundle SHA256SUMS'
+manifest_record=''
+if [[ $platform =~ ^(ubuntu|rocky|amzn)-[0-9]+(\.[0-9]+)?-(x86_64|aarch64)$ ]]; then
+  manifest_record=$root/config/agent/$platform.manifest.sha256
+  if [[ -z $manifest_pin && -f $manifest_record && ! -L $manifest_record ]]; then manifest_pin=$(<"$manifest_record"); fi
+fi
+[[ $manifest_pin =~ ^[a-fA-F0-9]{64}$ ]] || error "Prepare approved SHA256SUMS digest in config/agent/$platform.manifest.sha256"
 [[ -f $bundle/SHA256SUMS && ! -L $bundle/SHA256SUMS ]] || error 'Prepare bundle/SHA256SUMS'
 ext=rpm; [[ $os != ubuntu ]] || ext=deb
 shopt -s nullglob
@@ -42,10 +57,13 @@ files=("$bundle"/*."$ext")
 for file in "${files[@]}"; do [[ ! -L $file && ${file##*/} =~ ^[A-Za-z0-9][A-Za-z0-9_.+:~-]+\.$ext$ ]] || error 'Invalid package filename or symlink'; done
 key=''; fingerprint=''
 if [[ $ext == rpm ]]; then
-  key=$(path "$(get .repository_key_files.openvox)") || { key=''; error 'Set local repository_key_files.openvox'; }
+  key_path=$(get .repository_key_files.openvox); key_path=${key_path:-config/keys/openvox.asc}
+  key=$(path "$key_path") || { key=''; error 'Invalid OpenVox public key path'; }
   [[ -f $key && ! -L $key ]] || error 'Prepare the local OpenVox public key'
   fingerprint=$(get .repository_keys.openvox)
-  [[ $fingerprint =~ ^[A-F0-9]{40}$ ]] || error 'Set OpenVox primary fingerprint'
+  approval=$root/config/keys/openvox.fingerprint
+  if [[ -z $fingerprint && -f $approval && ! -L $approval ]]; then fingerprint=$(<"$approval"); fi
+  [[ $fingerprint =~ ^[A-F0-9]{40}$ ]] || error "Set approved OpenVox primary fingerprint in $approval"
 fi
 if [[ $ext == deb ]]; then
   argv=(apt-get -o Dir::Etc::sourcelist=/dev/null -o Dir::Etc::sourceparts=- --no-download install -y --no-remove "${files[@]}")

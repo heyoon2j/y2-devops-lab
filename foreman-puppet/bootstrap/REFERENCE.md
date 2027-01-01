@@ -18,9 +18,9 @@ config/package-lists는 설치할 패키지 이름이며, packages는 다운로�
 
 ## server.json 속성 설명
 
-실제 입력은 [config/server.json](config/server.json)이다. 이미 합의한 DNS·포트·최초 CA 모드는 채워져 있다. null인 버전과 지문을 임의 값으로 바꾸지 않고 실제 반입 파일로 확인한다.
+실제 입력은 [config/server.json](config/server.json)이다. 이미 합의한 DNS·포트·최초 CA 모드는 채워져 있다. null인 버전은 실제 반입 파일로 확인한다. 패키지 서명 키의 승인 지문은 별도 config/keys 기록에서 읽는다.
 
-표의 `<…>`는 설명용 자리표시자이며 그대로 입력하면 안 된다. 예시 버전도 실제 반입 패키지와 대조한다. 아직 확인하지 않은 지문·해시·버전은 입력 JSON의 null을 유지한다.
+표의 `<…>`는 설명용 자리표시자이며 그대로 입력하면 안 된다. 예시 버전도 실제 반입 패키지와 대조한다. 아직 확인하지 않은 노드 CA 지문·버전은 JSON의 null을 유지한다. 패키지 서명 지문·번들 해시는 아래 별도 승인 기록에서 관리한다.
 
 | 속성 | 의미·현재 기준 | 예시 |
 | --- | --- | --- |
@@ -32,13 +32,10 @@ config/package-lists는 설치할 패키지 이름이며, packages는 다운로�
 | puppet_fqdn | Agent의 일반 Catalog 통신 이름. 같은 공통 DNS의 NLB8140 사용 | `"foreman.zootopia.test.internal"` |
 | ca_fqdn / ca_port | 인증서 발급·갱신 경로. 같은 공통 DNS / 28140. NLB 뒤 CA는8140 | `"foreman.zootopia.test.internal"` / `28140` |
 | ca_mode | 최초 Server1의 내장 CA 배치 모드. internal_primary 유지. CA2 승격 스위치로 사용하지 않음 | `"internal_primary"` |
-| repository_keys.foreman / openvox | RPM 서명 키의 승인된 40자리 주 지문. 서비스 TLS CA 지문과 다름. 받은 키와 신뢰할 별도 출처를 대조 | `"<Foreman 40자리 주 지문>"` / `"<OpenVox 40자리 주 지문>"` |
-| repository_key_files.foreman / openvox | 서명 검증용 로컬 GPG 공개키 파일. 상대 경로는 bootstrap 기준 | `"packages/keys/foreman.asc"` / `"packages/keys/openvox.asc"` |
 | package_versions | foreman·foreman-installer·foreman-proxy·openvox-agent·openvox-server·rubygem-foreman_puppet·postgresql-server의 정확한 VERSION-RELEASE. 축약 제품 버전만 넣지 않음 | `"foreman-installer": "5.0.1-1.el9"` — 받은 RPM과 대조 |
 | repositories.mode | existing 유지. 외부 제품 repo 등록 대신 반입 저장소를 사용 | `"existing"` |
 | repositories.enabled_ids | 설치 시 허용할 저장소 ID 목록. foreman-import와 필요한 승인 OS/DB repo ID를 실제 서버에서 확인 | `["foreman-import", "<승인 OS 저장소 ID>", "<승인 DB 저장소 ID>"]` |
 | repositories.local_id | 생성할 file:// 저장소 ID. 현재 foreman-import | `"foreman-import"` |
-| repositories.local_path | RPM과 repodata가 있는 경로. 현재 packages/rpm, bootstrap 기준 | `"packages/rpm"` |
 | service_tls_paths.foreman_directory | Foreman 내부 TLS용 인증서·키 사본의 기준 디렉터리. 기본 /etc/pki/tls | `"/etc/pki/tls"` |
 | service_tls_paths.proxy_directory | Proxy 내부 TLS용 인증서·키 사본의 기준 디렉터리. 기본 /etc/foreman-proxy | `"/etc/foreman-proxy"` |
 | directory_reference | 서비스별 설치·설정·로그·CA·SSL·Java 경로를 기록한 참고 목록. 스크립트는 읽지 않으며 값을 바꿔도 설치 경로가 변경되지 않음 | `directory_reference.foreman.configuration: "/etc/foreman"` — 참고용 |
@@ -56,6 +53,39 @@ rpm -qp --qf '%{NAME} %{VERSION}-%{RELEASE} %{ARCH}\n' bootstrap/packages/rpm/*.
 
 출력의 패키지 이름과 VERSION-RELEASE를 package_versions의 같은 이름에 입력한다. PostgreSQL을 내부 repo에서 설치한다면 해당 repo의 정확한 후보를 확인한다.
 동일 패키지의 여러 버전이 있으면 승인한 하나를 선택하며 의존성·서명을 검증한다.
+
+## 고정 파일 위치와 검증값
+
+새 server.json·agent.json·플랫폼별 Agent JSON에는 파일 위치를 반복 입력하지 않는다.
+
+| 자료 | bootstrap 기준 고정 위치 |
+| --- | --- |
+| 관리 서버 RPM·repodata | packages/rpm/ |
+| 플랫폼별 Agent 번들·SHA256SUMS | packages/agent/<OS>-<버전>-<아키텍처>/ |
+| Foreman/OpenVox 공개키 | config/keys/foreman.asc, openvox.asc |
+| 승인한 공개키 주 지문 | config/keys/foreman.fingerprint, openvox.fingerprint |
+| 승인한 Agent SHA256SUMS 자체의 해시 | config/agent/<OS>-<버전>-<아키텍처>.manifest.sha256 |
+
+예를 들어 Rocky9 x86_64 번들은 packages/agent/rocky-9-x86_64/에서 읽고, 승인 해시는 config/agent/rocky-9-x86_64.manifest.sha256에서 읽는다.
+지문 기록은 40자리 대문자 hex, 해시 기록은 64자리 hex 한 줄이며 shell 코드가 아닌 데이터로 읽는다. 심볼릭 링크 기록은 허용하지 않는다.
+config/keys/foreman.fingerprint는 아직 미확정으로 비어 있다. OpenVox 지문은 기존 선택값이며 실제 반입 키·독립된 공식 지문과 대조해야 한다. 공개키 원본과 Agent 해시 기록은 사용자가 준비한다.
+
+신뢰한 다운로드 환경에서 공식 출처·서명/저장소 metadata를 검증하고 번들을 승인한 뒤 해시를 기록한다. **출처를 확인하지 않은 번들과 함께 받은 SHA256SUMS를 해싱하는 것만으로 승인하지 않는다.**
+
+```sh
+# 프로젝트 루트, 승인한 Rocky9 x86_64 번들의 경우
+sha256sum bootstrap/packages/agent/rocky-9-x86_64/SHA256SUMS \
+  | cut -d ' ' -f1 > bootstrap/config/agent/rocky-9-x86_64.manifest.sha256
+```
+
+이 기록은 JSON에서 제거한 packages.manifest_sha256 역할을 대신한다. 누락·형식 오류·해시 불일치 시 설치는 차단된다. 키 지문·RPM 서명·Agent 패키지 버전·CPU·전체 번들 해시 검증은 유지한다.
+기존 JSON의 repository_keys·repository_key_files·packages·repositories.local_path는 호환용으로 계속 읽는다. 명시한 이전 값이 있으면 그것을 사용하며 새 고정 위치로 자동 이동/변환하지 않는다. 새 입력에는 이 속성을 추가할 필요 없다.
+
+고정 경로·승인 기록·이전 JSON 호환의 계획 검증은 프로젝트 루트에서 다음으로 실행한다. 임시 텍스트 fixture만 사용하며 패키지 설치나 실제 RPM 서명 검증을 수행하는 테스트는 아니다.
+
+```sh
+bash tests/artifact_paths_test.sh
+```
 
 ## 개발/운영 Server1의 단계
 
@@ -86,18 +116,15 @@ sha256sum -- *.deb > SHA256SUMS
 sha256sum SHA256SUMS
 ```
 
-마지막 64자리 값을 승인된 별도 기록으로 보관하고 선택한 플랫폼 JSON의 packages.manifest_sha256에 넣는다.
+마지막 64자리 값을 별도 신뢰 경로로 승인한 뒤 config/agent/<플랫폼>.manifest.sha256에 해시 한 줄로 기록한다. 해당 파일은 받은 번들 자체와 별도로 승인·관리한다.
 번들과 함께 받은 검증되지 않은 목록을 그대로 신뢰하지 않는다. 이는 자체 생성한 해시만으로 공식 출처를 증명한다는 뜻이 아니다.
 
-표의 `<…>`는 설명용 자리표시자이며 그대로 입력하면 안 된다. 예시 버전도 실제 반입 패키지와 대조한다. 아직 확인하지 않은 지문·해시·버전은 입력 JSON의 null을 유지한다.
+표의 `<…>`는 설명용 자리표시자이며 그대로 입력하면 안 된다. 예시 버전도 실제 반입 패키지와 대조한다. 아직 확인하지 않은 노드 CA 지문·버전은 JSON의 null을 유지한다. 패키지 서명 지문·번들 해시는 아래 별도 승인 기록에서 관리한다.
 
 | Agent 입력 | 내용 | 예시 |
 | --- | --- | --- |
 | os | 실제 OS·버전·CPU. x86_64/aarch64 입력이며 DEB 내부 arch는 amd64/arm64 | `{"id":"ubuntu","version":"24.04","architecture":"x86_64"}` |
-| packages.path | 해당 OS·CPU 번들 경로 (예: packages/agent/ubuntu-24.04-x86_64) | `"packages/agent/ubuntu-24.04-x86_64"` |
-| packages.manifest_sha256 | 승인한 SHA256SUMS 자체의 SHA256 | `"<SHA256SUMS 파일의 64자리 SHA256>"` |
 | package_versions.openvox-agent | 반입 패키지의 정확한 VERSION-RELEASE. AL2는 8.33.0, 나머지는 9.4.0 기준 | `"9.4.0-<실제 패키지 RELEASE>"` — DEB/RPM 조회 결과 사용 |
-| repository_key_files.openvox·repository_keys.openvox | RPM일 때만 필요한 로컬 공개키 경로·40자리 주 지문 | `"packages/keys/openvox.asc"` / `"<OpenVox 40자리 주 지문>"` |
 | puppet_fqdn | Agent가 Catalog를 요청할 서버 이름. 현재 foreman.zootopia.test.internal, 기본8140 | `"foreman.zootopia.test.internal"` |
 | ca_fqdn / ca_port | CA 접속 이름·외부 포트. 현재 같은 공통 DNS / 28140 | `"foreman.zootopia.test.internal"` / `28140` |
 | certname | 대상 Agent마다 다른 고유 신원. Foreman 등록 호스트 이름과 일치시키며 Server1 certname을 복사하지 않음 | `"aws-dev-node-001.test.internal"` — 대상마다 다르게 지정 |
@@ -154,9 +181,9 @@ bash bootstrap/agent/config.sh --config bootstrap/config/agent/rocky-9-x86_64.js
 ```
 
 각 계획을 검토하고 해당 단계의 조건을 충족한 뒤 각각 --apply를 붙인다. 설정 계획은 OpenVox의 Ruby 런타임이 설치된 뒤 실행할 수 있다.
---config 파일 경로는 실행 위치 기준이고, JSON 내부 packages.path·repository_key_files의 상대 경로는 기존과 동일하게 bootstrap 기준이다. JSON이 하위 폴더에 있다고 상대 경로 기준이 바뀌지 않는다.
+--config 파일 경로는 실행 위치 기준이다. 공개키·패키지·승인 기록은 아래 고정 위치에서 찾는다. 선택한 JSON의 OS·버전·아키텍처로 Agent 번들 경로를 결정하므로 JSON 위치나 현재 작업 폴더에 따라 바뀌지 않는다.
 
-플랫폼 JSON은 환경/노드별 설정의 기본 입력으로 사용한다. 배포 시 해당 파일의 사본에 고유 certname, 실제 코드 환경, 내장 CA 지문, 정확한 Agent 전체 버전, 해당 번들의 manifest 해시를 채운다. 여러 노드에 같은 certname을 재사용하지 않는다.
+플랫폼 JSON은 환경/노드별 설정의 기본 입력으로 사용한다. 배포 시 해당 파일의 사본에 고유 certname, 실제 코드 환경, 내장 CA 지문, 정확한 Agent 전체 버전을 채운다. 번들 manifest 해시는 플랫폼별 승인 기록 파일에 별도로 작성한다. 여러 노드에 같은 certname을 재사용하지 않는다.
 현재는 파일 선택과 입력 작성이 수동이며 user-data가 OS를 자동 감지하거나 여러 설정을 병합하는 기능은 추가하지 않았다. null은 미확정 값으로 유지하며 잘못된 값으로 설치 차단을 우회하지 않는다.
 
 ## 중앙 파라미터와 이전 구성

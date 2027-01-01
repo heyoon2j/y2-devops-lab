@@ -12,3 +12,8 @@ __pycache__/
 
 /packages/agent/*
 !/packages/agent/README.md
+
+# Imported public keys move under config; approved fingerprints remain reviewable.
+/config/keys/*
+!/config/keys/README.md
+!/config/keys/*.fingerprint

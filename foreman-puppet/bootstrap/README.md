@@ -41,8 +41,8 @@ installer·Proxy의 5.0.1-1.el9.noarch RPM은 [공식 목록](https://yum.thefor
 
 ## 2. 서버에 올릴 파일
 
-반입 파일도 **기존 foreman-puppet/bootstrap 아래**에 넣는다. 별도의 foreman-setup 폴더는 만들지 않는다.
-Git으로 관리하는 설정 원본(config)과 설치 입력(config/server.json)·반입 파일(packages)을 구분한다.
+패키지는 **foreman-puppet/bootstrap/packages/**, 공개키는 **bootstrap/config/keys/**에 넣는다. 별도의 foreman-setup 폴더는 만들지 않는다.
+Git으로 관리하는 설정 원본(config)과 설치 입력(config/server.json)·공개키(config/keys)·반입 패키지(packages)를 구분한다.
 
 ```text
 foreman-puppet/                         # 전체를 서버의 /opt/foreman-puppet 에 복사
@@ -54,34 +54,34 @@ foreman-puppet/                         # 전체를 서버의 /opt/foreman-puppe
     │   ├── ca-init.sh                 # 최초 CA 구성
     │   └── configure.sh               # 서비스 설정
     ├── config/                        # 설정 원본과 실제 입력
+    │   ├── keys/                      # 공개키와 승인 주 지문
     │   ├── server.json                # 직접 편집하는 설치 입력
     │   └── ...                        # Git으로 관리하는 패키지 목록·템플릿
     ├── lib/                           # 실행기 내부 구현
     └── packages/                      # 다운로드한 설치 재료 — README 외 Git 제외
         ├── rpm/                       # 관리 서버 RPM·의존성 + repodata/
-        ├── keys/                      # 패키지 서명 검증용 GPG 공개키
         └── manifests/                 # 버전·출처·서명·SHA256 기록
 ```
 
 프로젝트 루트에서 아래 폴더를 만든 뒤 받은 파일을 넣는다.
 
 ```sh
-mkdir -p bootstrap/packages/rpm bootstrap/packages/keys bootstrap/packages/manifests
+mkdir -p bootstrap/packages/rpm bootstrap/config/keys bootstrap/packages/manifests
 ```
 
 | 받은 파일 | 넣을 곳 |
 | --- | --- |
 | Foreman·installer·Proxy·플러그인·OpenVox Server/Agent·Java와 의존성 RPM | bootstrap/packages/rpm/ 바로 아래 |
-| 검증한 Foreman·OpenVox GPG 공개키 | bootstrap/packages/keys/foreman.asc, openvox.asc (예시 이름) |
+| 검증한 Foreman·OpenVox GPG 공개키 | bootstrap/config/keys/foreman.asc, openvox.asc (고정 파일명) |
 | SHA256SUMS·정확한 패키지 버전·출처 | bootstrap/packages/manifests/ (해시 목록의 상대 경로 유지) |
 | 다른 OS/CPU용 Agent RPM·Ubuntu DEB | 이 관리 서버 번들과 별도 보관 |
 | openvox9-release 같은 release RPM | 외부 repo 등록용. 현재 로컬 저장소 방식에는 필수 아님 |
 
 파일명은 그대로 둔다. 관리 서버에는 Rocky 9 x86_64/noarch용 RPM만 넣고 Java도 RPM으로 준비한다.
-Git에는 빈 입력 양식이 포함되며 받은 RPM·키 등 packages의 실제 파일은 포함되지 않는다. 승인된 반입 경로로 별도 복사한다.
+Git에는 빈 입력 양식이 포함되며 받은 RPM·키 등 실제 반입 파일은 포함되지 않는다. 승인된 반입 경로로 별도 복사한다.
 기존 local 폴더가 있으면 [이전 경로 이동 안내](packages/README.md#기존-local-폴더를-사용했다면)에 따라 파일을 옮기고 입력 경로를 맞춘다.
 기존 입력은 예제로 덮어쓰지 않는다. 입력 JSON에는 비밀번호·PAT·개인키 내용을 넣지 않는다. 운영 환경별 수정본은 별도 보관하고 업데이트 전에 기존 입력을 백업한다.
-등록된 file:// 경로를 바꾸면 로컬 저장소 준비 단계도 다시 실행한다.
+기존 file:// 경로에서 새 고정 경로로 옮겼다면 로컬 저장소 준비 단계를 다시 실행한다.
 
 서버에서는 프로젝트 전체가 /opt/foreman-puppet에 있게 한다. server/*.sh만 떼어 복사하지 않는다.
 
@@ -121,7 +121,7 @@ createrepo_c bootstrap/packages/rpm
 ```
 
 일반 RPM 번들 기준이다. module 패키지를 반입하면 원본 module metadata를 보존하는 방식이 필요하며 단순 재생성으로 대체하지 않는다.
-3. 5번 입력을 작성한 후 6번 repo.sh로 공개키 지문·RPM 서명·아키텍처를 검증하고 로컬 저장소 파일을 만든다. 미서명/NOKEY/실패는 차단한다. gpgcheck를 끄지 않는다.
+3. 5번 입력을 작성한 후 6번 repo.sh로 config/keys의 승인 지문·RPM 서명·아키텍처를 검증하고 로컬 저장소 파일을 만든다. 미서명/NOKEY/실패는 차단한다. gpgcheck를 끄지 않는다.
 
 PostgreSQL 16과 OS 의존성을 제공할 승인 내부 repo도 준비하고 dnf repolist로 ID를 확인한다.
 installer 내부 추가 설치에는 bootstrap의 DNF 인자가 전달되지 않으므로 시스템 전체의 활성 repo도 승인된 내부/반입 저장소로 제한한다.
@@ -144,9 +144,7 @@ chmod 600 bootstrap/config/server.json
 | host_fqdn·puppet_certname | 실제 Server1의 신원. 최초 CA 구성에서는 서로 동일 |
 | foreman_fqdn·foreman_service_fqdn·puppet_fqdn·ca_fqdn | 공통 foreman.zootopia.test.internal 사용. 경로는 NLB listener/TG로 분리 |
 | ca_port | 28140 — NLB CA listener. backend는8140 유지 |
-| repositories | mode=existing, local_id=foreman-import, local_path=packages/rpm 유지. enabled_ids에 이 ID와 승인 OS/DB repo ID 입력 |
-| repository_key_files | packages/keys/foreman.asc·openvox.asc 등. repo.sh의 상대 경로는 bootstrap 기준 (절대 경로도 가능) |
-| repository_keys | 별도 확인한 주 키의 40자리 지문. 예제 값도 실제 반입 키와 대조 |
+| repositories | mode=existing, local_id=foreman-import 유지. enabled_ids에 이 ID와 승인 OS/DB repo ID 입력. RPM 위치는 bootstrap/packages/rpm으로 자동 선택 |
 | package_versions | 각 RPM의 정확한 VERSION-RELEASE. 플러그인은 rubygem-foreman_puppet 키 사용 |
 | service_tls_paths | 실제 적용되는 내부 인증서 사본 디렉터리. 기본 foreman_directory=/etc/pki/tls, proxy_directory=/etc/foreman-proxy |
 | directory_reference | 참고용 서비스별 Linux 기본 경로. 스크립트가 읽지 않으며 수정해도 설치 경로를 바꾸지 않음 |
@@ -171,7 +169,7 @@ bash bootstrap/server/repo.sh
 bash bootstrap/server/repo.sh --apply
 ```
 
-공개키의 주 지문을 대조하고 RPM 키 DB에 등록한 뒤, RPM 서명·CPU를 검사한다.
+config/keys/*.fingerprint의 승인 주 지문을 반입 공개키와 대조하고 RPM 키 DB에 등록한 뒤, RPM 서명·CPU를 검사한다.
 성공하면 /etc/yum.repos.d/foreman-import.repo를 file:// 경로·gpgcheck=1로 작성한다.
 이 단계는 다운로드·createrepo_c·제품 설치를 하지 않는다. 잘못된 의존성/OS 버전까지 보증하지 않으므로 설치 트랜잭션 검토가 필요하다.
 OS/Java RPM은 승인된 OS 키도 RPM 키 DB에 준비해야 한다. 별도 서명자가 있으면 승인된 키를 먼저 검증·등록한다.
@@ -253,3 +251,10 @@ Server1용 ca-init/configure를 CA2 승격에 그대로 재실행하지 않는�
 
 대상 노드 설치 입력은 `bootstrap/config/agent/{OS}-{버전}-{아키텍처}.json`을 선택해 install.sh와 config.sh 양쪽에 --config로 전달한다.
 파일 목록·버전 예외·노드별 입력은 [플랫폼별 Agent JSON 선택](REFERENCE.md#플랫폼별-agent-json-선택)을 따른다. 기본 agent.json은 호환용으로 보존하며 선택 파일과 자동 병합되지 않는다.
+
+## JSON에서 제거한 파일 위치 입력
+
+새 입력에는 repository_keys·repository_key_files·packages·repositories.local_path를 쓰지 않는다.
+관리 서버 RPM은 bootstrap/packages/rpm, Agent 번들은 bootstrap/packages/agent/<OS>-<버전>-<아키텍처>, 공개키는 bootstrap/config/keys에서 자동으로 찾는다.
+승인 지문은 config/keys/<제품>.fingerprint, 승인 번들 해시는 config/agent/<플랫폼>.manifest.sha256에서 읽는다. 파일 위치 생략은 서명·무결성 검증 생략을 뜻하지 않는다.
+이전 JSON의 명시적 경로·검증값은 호환용으로 지원하며 새 파일과 자동으로 병합하지 않는다. 자세한 준비 방법은 [설치 상세](REFERENCE.md#고정-파일-위치와-검증값)와 [키 안내](config/keys/README.md)를 따른다.

@@ -33,19 +33,22 @@ path() {
 repo_id=$(get .repositories.local_id); repo_id=${repo_id:-foreman-import}
 [[ $repo_id =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]] || error 'Invalid local repository ID'
 jq -e --arg id "$repo_id" '(.repositories.enabled_ids | type == "array") and (.repositories.enabled_ids | index($id) != null)' "$input" >/dev/null || error 'Include local_id in repositories.enabled_ids'
-repo_dir=$(path "$(get .repositories.local_path)") || { error 'Invalid repositories.local_path'; repo_dir=''; }
-[[ -n $(get .repositories.local_path) ]] || error 'Set repositories.local_path (relative to bootstrap or absolute)'
+# Fixed artifact directory; keep explicit legacy paths for existing private inputs.
+repo_path=$(get .repositories.local_path); repo_path=${repo_path:-packages/rpm}
+repo_dir=$(path "$repo_path") || { error 'Invalid repositories.local_path'; repo_dir=''; }
 [[ -f $repo_dir/repodata/repomd.xml && ! -L $repo_dir ]] || error 'Prepare packages/rpm/repodata first; use createrepo_c for a non-module bundle or preserve original module metadata'
 shopt -s nullglob
 rpms=("$repo_dir"/*.rpm)
 ((${#rpms[@]})) || error 'No RPMs found in the local repository root'
 key_files=(); fingerprints=()
 for product in foreman openvox; do
-  value=$(get ".repository_key_files.$product")
+  value=$(get ".repository_key_files.$product"); value=${value:-config/keys/$product.asc}
   file=$(path "$value") || { error "Invalid repository_key_files.$product"; file=''; }
-  [[ -n $value && -f $file && ! -L $file ]] || error "Prepare local repository_key_files.$product"
+  [[ -n $value && -f $file && ! -L $file ]] || error "Prepare public key: $file"
   fingerprint=$(get ".repository_keys.$product")
-  [[ $fingerprint =~ ^[A-F0-9]{40}$ ]] || error "Set repository_keys.$product primary fingerprint"
+  approval=$root/config/keys/$product.fingerprint
+  if [[ -z $fingerprint && -f $approval && ! -L $approval ]]; then fingerprint=$(<"$approval"); fi
+  [[ $fingerprint =~ ^[A-F0-9]{40}$ ]] || error "Set approved primary fingerprint in $approval"
   key_files+=("$file"); fingerprints+=("$fingerprint")
   add "$(jq -nc --arg path "$file" --arg fingerprint "$fingerprint" '{type:"verify_and_import_key",path:$path,fingerprint:$fingerprint}')"
 done

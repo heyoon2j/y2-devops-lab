@@ -21,7 +21,8 @@ foreman-puppet/
 │   │   ├── install.sh                # 반입 RPM/DEB·의존성만 설치
 │   │   └── config.sh                 # puppet.conf 작성·인증서 등록 안내
 │   ├── config/                       # 설정값·설정 원본
-│   │   ├── server.json               # ★ 관리 서버 주소·RPM 버전·키 경로 입력
+│   │   ├── server.json               # ★ 관리 서버 주소·RPM 버전 입력
+│   │   ├── keys/                     # ★ GPG 공개키와 승인 주 지문
 │   │   ├── agent.json                # 기존 기본 입력: Ubuntu 24.04 x86_64
 │   │   ├── versions.json             # 선택한 제품 버전 기준
 │   │   ├── package-lists/            # 설치할 패키지의 이름 목록 (실제 RPM 아님)
@@ -30,11 +31,11 @@ foreman-puppet/
 │   │   ├── server/                   # installer answers YAML 템플릿
 │   │   └── agent/                    # 플랫폼별 Agent 입력과 설정 템플릿
 │   │       ├── {OS}-{버전}-{CPU}.json # ★ --config로 선택할 16개 플랫폼 입력
+│   │       ├── <플랫폼>.manifest.sha256 # ★ 승인 번들 해시 (반입 시 작성)
 │   │       └── puppet.conf.tmpl      # puppet.conf 생성 템플릿
 │   ├── packages/                     # ★ 다운로드한 실제 설치 재료 (README 외 Git 제외)
 │   │   ├── rpm/                      # Rocky 9 x86_64 관리 서버 RPM·의존성·repodata
 │   │   ├── agent/                    # OS·CPU별 Agent RPM/DEB·의존성·SHA256SUMS
-│   │   ├── keys/                     # RPM 서명 검증용 GPG 공개키
 │   │   └── manifests/                # 버전·출처·날짜·지문·해시 기록
 │   ├── user-data/                    # 서버 생성 시 Foreman API 최초 등록
 │   │   ├── register.sh               # 기존 user-data에서 호출할 Shell 함수
@@ -79,7 +80,7 @@ foreman-puppet/
 | 할 일 | 수정·실행 위치 |
 | --- | --- |
 | 관리 서버 설치값 입력 | bootstrap/config/server.json |
-| 관리 서버 RPM·키 넣기 | bootstrap/packages/rpm/·keys/ |
+| 관리 서버 RPM·키 넣기 | bootstrap/packages/rpm/ + bootstrap/config/keys/ |
 | 설치 실행 | bootstrap/server/의 5개 스크립트 |
 | Agent 반입 파일·주소 설정 | bootstrap/packages/agent/ + bootstrap/config/agent/{OS}-{버전}-{CPU}.json |
 | Agent 설치·설정 | bootstrap/agent/install.sh → config.sh |
@@ -93,7 +94,7 @@ foreman-puppet/
 
 ```text
 최초 설치
-config/server.json + packages/rpm·keys → server/repo.sh → Java·제품 설치 → CA·configure
+config/server.json + packages/rpm + config/keys → server/repo.sh → Java·제품 설치 → CA·configure
 config/agent/{OS}-{버전}-{CPU}.json + packages/agent의 해당 OS·CPU 번들 → agent/install.sh --config 선택파일 → config.sh --config 동일파일
 
 설치 후 지속 관리
@@ -107,4 +108,4 @@ Agent는 외부 repo를 등록하지 않고 번들의 RPM/DEB를 직접 설치�
 
 실제 리눅스 설치·설정·로그·인증서·DB 경로는 [서비스별 리눅스 경로](operations/LINUX_PATHS.md)를 따른다. 저장소의 폴더와 설치된 서비스 경로를 구분한다.
 
-server.json의 directory_reference는 Linux 기본 경로를 확인하는 참고 목록이다. 스크립트가 적용하는 경로 설정은 repositories.local_path·repository_key_files·service_tls_paths이며 참고 목록과 구분한다.
+server.json의 directory_reference는 Linux 기본 경로를 확인하는 참고 목록이다. 새 입력에서 내부 TLS 사본 경로는 service_tls_paths로 지정하며 반입 파일 위치는 고정이다. repositories.local_path·repository_key_files는 이전 입력 호환용이다. 참고 목록을 수정해도 이 설정이 바뀌지 않는다.

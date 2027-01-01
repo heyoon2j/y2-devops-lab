@@ -63,8 +63,7 @@ if [[ $action == foreman-install || $action == openvox-install ]]; then
   local_id=$(get .repositories.local_id); local_id=${local_id:-foreman-import}
   [[ $local_id =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]] || error 'Invalid local repository ID'
   jq -e --arg id "$local_id" '(.repositories.enabled_ids // []) | index($id) != null' "$input" >/dev/null || error 'Include local_id in repositories.enabled_ids'
-  local_path=$(get .repositories.local_path)
-  [[ -n $local_path ]] || error 'Set repositories.local_path'
+  local_path=$(get .repositories.local_path); local_path=${local_path:-packages/rpm}
   [[ $local_path == /* ]] || local_path=$root/$local_path
   if [[ $local_path =~ ^/[A-Za-z0-9_./-]+$ && /$local_path/ != */../* && /$local_path/ != */./* ]]; then
     [[ -f $local_path/repodata/repomd.xml && ! -L $local_path ]] || error 'Prepare the imported RPM repository metadata first'
