@@ -87,3 +87,13 @@ CA 서명용 개인키는 활성 CA와 보호된 백업에만 두며 NLB나 각 
 [TG 속성](https://docs.aws.amazon.com/elasticloadbalancing/latest/network/edit-target-group-attributes.html).
 
 설정 매개변수 근거: [puppet 모듈의 ca_port](https://github.com/theforeman/puppet-puppet/blob/master/manifests/init.pp), [Smart Proxy CA HTTP API의 puppet_url](https://github.com/theforeman/puppet-foreman_proxy/blob/master/templates/puppetca_http_api.yml.erb). 실제 설치할 모듈 버전에서도 옵션과 API 접근을 대조한다.
+
+## 현재 공동 배치 CA와 후속 전용 서버
+
+처음에는 Server1이 CA TG의 유일한 대상이다. Server2 도입 후에도 CA TG에는 활성 CA 한 대만 등록하며 Standby CA는 비활성이다.
+EFS를 검증해 도입했다면 기존 CA 차단 후 같은 상태를 승계하고, 저장소 손상 때만 백업 복구로 분기한다.
+CA2 SSH 스크립트에서 활성화·재시작·직접8140 검증을 완료한 다음 운영자가 API 또는 콘솔로 CA TG를 변경한다.
+동일 NLB 전환에는 DNS·Agent 설정·일반 Compiler TG 변경이 필요 없다. 리전 DR은 별도 endpoint/DNS 전환을 포함한다.
+
+추후 전용 CA 서버로 분리할 때도 CA TG 대상만 새 서버:8140으로 이전한다. CA 신원·최신 상태·서버 SAN과 Proxy CA/Puppet API 연동을 보존·검증한다.
+SSM 없는 외부 Runner 자동화는 후속 구현이며 실제 순서·실패 기준은 [장애 대응](../operations/FAILURE_RUNBOOK.md)을 따른다.

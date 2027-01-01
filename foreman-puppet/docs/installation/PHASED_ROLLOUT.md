@@ -1,8 +1,8 @@
 # 개발·운영 공통 단계별 구축 계획
 
-> **관리 서버 현황:** 관리 서버 전환 목표는 Rocky Linux 9 x86_64다. Foreman·플러그인·Smart Proxy·OpenVox Server·PostgreSQL의 이 조합 지원 및 패키지 제공은 아직 검증하지 않았다. bootstrap·설정·사전 점검은 Rocky 9 x86_64 입력을 처리한다. 기존 server.json은 Ubuntu 예제로 보존하며 Rocky는 server-rocky9.json을 사용한다. 실제 RPM 제공·설치는 미검증이다. Agent 지원 표와 관리 서버 설치 지원은 별개다.
+> **관리 서버 현황:** 관리 서버 전환 목표는 Rocky Linux 9 x86_64다. Foreman·플러그인·Smart Proxy·OpenVox Server·PostgreSQL의 이 조합 지원 및 패키지 제공은 아직 검증하지 않았다. bootstrap·설정·사전 점검은 Rocky 9 x86_64 입력을 처리한다. 현재 설치 입력은 bootstrap/config/server.json의 Rocky 9 x86_64 구성이다. 실제 RPM 제공·설치는 미검증이다. Agent 지원 표와 관리 서버 설치 지원은 별개다.
 
-상태: 2026-11-24 ACM/NLB 인증서 경로까지 반영한 계획. 개발·운영을 각각 분리하고 두 환경 모두 같은 순서로 진행한다.
+상태: 현재 합의한 ACM/NLB·CA 공동 배치와 후속 전용 CA 분리 계획. 개발·운영을 각각 분리하고 두 환경 모두 같은 순서로 진행한다.
 실제 LB/EC2/RDS 생성·설치·DB 이전·장애 전환은 아직 수행하지 않았다.
 개발에서 먼저 검증한 절차를 운영에 적용하되, 운영 구축을 3단계까지 기다리는 계획은 아니다.
 
@@ -64,9 +64,9 @@ NLB를 처음부터 두되 Target Group에는 Server1 한 대만 등록한다. L
 
 ### 지금 이어서 할 작업
 
-1. 환경별 웹/내부 서비스 FQDN·NLB 443/7443/8140 TG·기존 서버 OS/사양·네트워크·ACM 인증서·backend 서비스 인증서·Agent 인증 경로를 확정한다.
+1. 환경별 웹/내부 서비스 FQDN·NLB 443/7443/8140/28140 TG·기존 서버 OS/사양·네트워크·ACM 인증서·backend 서비스 인증서·Agent 인증 경로를 확정한다.
 2. Server1에 로컬 DB 포함 설치 절차를 준비하고 NLB를 통한 웹/API·Agent 연결을 검증한다.
-3. [user-data Foreman 등록 실행기](USER_DATA_REGISTRATION.md)의 호출자 SSM PAT 공급·신규 생성·중복 실패 처리을 실제 개발 서버에서 검증한다. 공통 등록 서비스는 고도화 TODO다.
+3. [user-data Foreman 등록 실행기](USER_DATA_REGISTRATION.md)에 따라 승인된 비밀 공급 경로에서 PAT를 전달하고 신규 생성·중복 실패 처리를 실제 개발 서버에서 검증한다. 공통 등록 서비스는 고도화 TODO다.
 4. csp Host Group, 단일 Role, deploy_env/team/dr_site와 Boolean puppet_managed를 ENC로 확인한다.
 5. 대표 Agent로 최초 적용과 최신 Report, 두 번째 무변경·드리프트 교정·제외를 확인한다.
 6. SSH는 [SSH Profile](../policy/SSH_PROFILE.md)의 전제조건·새 로그인 검증 후 활성화한다.
@@ -114,8 +114,9 @@ RDS에 새 쓰기를 받기 전에는 검증 실패 시 기존 로컬 DB로 복�
 2. Foreman 암호화/세션 비밀값과 코드·모듈·Hiera commit은 일치시킨다. 서버별 certname/개인키는 고유하게 유지한다.
 3. DB 스키마 초기화/업그레이드는 한 곳에서만 수행한다. Smart Proxy도 고유 주소로 각각 등록한다.
 4. Server2의 TLS·ENC·Class·Catalog·CRL·Report를 확인한 뒤 기존 NLB TG에 편입한다.
-5. CA는 단일 Active를 유지한다. 외부 백업·상태 공백 대조·fencing·서버 2 수동 복구/CA 타겟그룹 전환을
-   [장애 대응](../operations/FAILURE_RUNBOOK.md)에 따라 리허설한다. 두 CA 동시 발급이나 자동 HA를 가정하지 않는다.
+5. CA는 Server1 활성/Server2 비활성으로 공동 배치한다. EFS Regional의 CA 상태 공유는 적합성·권한·마운트 실패 동작을 검증한 뒤 도입한다.
+   기존 CA 차단 → CA2 SSH 스크립트의 상태 확인·활성화·직접 API 검증 → CA TG 전환(API/콘솔)을
+   [장애 대응](../operations/FAILURE_RUNBOOK.md)에 따라 리허설한다. EFS가 정상이면 백업을 덮어쓰지 않고 기존 상태를 승계하며, 손상 시에만 검증한 백업 복구 절차로 분기한다. 두 CA 동시 발급이나 자동 HA를 가정하지 않는다.
 6. EC2 한 대 중단·N-1 부하·DB 복원/장애 전환·CA 장애·신규 등록을 시험한다.
    RDS Single-AZ면 DB 단일 장애점이 남는다. CA 복구 시간·RPO도 별도로 기록한다.
 
@@ -131,3 +132,12 @@ CA 발급자 자체를 다른 서비스로 교체하려면 별도 서명/상태 
 Agent mTLS·신뢰 체인·갱신·폐기·기존 인증서 이전을 검증한 뒤 결정한다. HTTP JWT 인증을 추가했다고
 Agent 인증서가 없어지거나 일반 NLB 8140 통신을 그대로 API Gateway로 옮길 수 있다고 가정하지 않는다.
 Autoscaling도 고도화로 보류한다.
+
+## 후속 고도화: 전용 CA 서버와 전환 자동화
+
+전용 CA 서버는 1~3단계 구축의 선행 조건으로 추가하지 않는다. 먼저 관리 서버 공동 배치로 검증하고 추후 CA만 분리한다.
+같은 CA 신원·전체 상태·공통 DNS:28140을 유지하면서 CA TG 대상만 전용 서버:8140으로 이전한다.
+서버별 인증서/개인키는 고유하게 유지하고 Smart Proxy의 CA/Puppet API·환경/클래스 연동도 다시 검증한다.
+
+SSM 없이 외부 운영 서버/Runner의 SSH + EC2/ELB API로 전환을 자동화한다. 접근 가능 여부는 확인됐지만 실제 실행기·EFS·대상 ID·권한·리허설은 미확정이다.
+처음에는 운영자가 실행하고, 이후 장애 감지와 연결한다. 상세 절차와 구현 경계는 [장애 대응](../operations/FAILURE_RUNBOOK.md)을 단일 기준으로 사용한다.

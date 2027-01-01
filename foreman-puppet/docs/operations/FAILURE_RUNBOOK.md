@@ -2,9 +2,26 @@
 
 [운영·관리 안내](README.md)에서 이 문서의 작업 위치를 확인한다.
 
-상태: 2026-11-22 합의한 배치를 기준으로 작성한 운영 절차 초안. 실제 장애 전환·복원 시험 전이다.
+상태: 현재 합의한 배치를 기준으로 작성한 운영 절차 초안. 실제 장애 전환·복원 시험 전이다.
 개발/운영별 실측 정보와 RTO/RPO를 채우고 리허설한 뒤 실행 절차로 확정한다.
 문서 작성 과정에서 서버·DNS·CA·S3는 변경하지 않았다.
+
+## 확정한 운영 방향과 수동 전환 순서
+
+- 지금은 Server1에 Foreman·Compiler·CA를 공동 배치한다. Server2 도입 후에는 CA1만 활성, CA2는 비활성 Standby로 둔다. 전용 CA 서버는 추후 분리한다.
+- EFS Regional에 전체 CA 상태를 두는 구성을 검증 대상으로 삼는다. **아직 EFS 마운트·Standby·전환 스크립트는 구현하지 않았다.** 초기 단일 서버 단계는 서버 밖 백업과 복원 시험부터 준비한다.
+- EFS는 CA 다중 쓰기를 조정하거나 백업을 대신하지 않는다. 공유 대상은 실제 cadir이며 서버별 ssldir·개인키는 각 노드에 유지한다.
+
+| 순서 | 운영자 작업 위치 | 수행할 작업 |
+| --- | --- | --- |
+| 1 | EC2 API 또는 콘솔 | 기존 CA를 중지·격리하고 재기동 차단을 확인한다. 이미 죽어 보여도 fencing 확인은 생략하지 않는다. 공동 배치 EC2 중지는 Foreman/Compiler 및 로컬 DB도 중단시킨다. |
+| 2 | CA2에 SSH | 사전 배포할 활성화 스크립트로 EFS·기존 CA 상태·자신의 서버 인증서 확인 → CA 활성화 → puppetserver 재시작 → CA2 직접8140 API 검증까지 수행한다. |
+| 3 | 2번 스크립트 안 | 검증 성공/실패를 종료 코드로 반환한다. 별도 수동 검증 단계로 나누지 않으며 실패하면 TG를 바꾸지 않는다. |
+| 4 | ELB API 또는 콘솔 | CA 전용 TG만 CA2:8140으로 전환하고 공통DNS:28140·Foreman Proxy·시험 Agent 경로를 확인한다. |
+
+같은 NLB 안의 전환에서는 DNS·Agent 설정·일반 Compiler TG를 바꾸지 않는다. CA TG에는 활성 CA 한 대만 등록한다.
+두 CA를 켜 놓고 100:0으로 분배하는 방식은 사용하지 않는다. SSH·AWS API는 사용 가능하며 SSM은 사용하지 않는다.
+자동 실행은 아래 [외부 Runner 설계](#efs-공유-ca-전환-자동화-설계)의 후속 구현으로 분리한다.
 
 ## 단계별 장애 판별과 공통 대응
 
@@ -37,7 +54,7 @@ DB 이전/복구 경계는 [단계별 계획](../installation/PHASED_ROLLOUT.md)
 - LB 443 장애: ACM ARN·만료/SAN·listener TLS 정책·TCP target 80/health·SG를 확인한다.
 - backend 장애: 서버 내부용 cert/key/CA·host_fqdn SAN·443/8443 listener와 서비스 허용 목록을 확인한다.
 - ENC/Facts/Report만 실패하면 서비스 URL이 https://foreman_service_fqdn:7443인지, TCP TG가 443으로 전달하며 client IP preservation이 꺼졌는지 확인한다.
-- 8140/CSR 장애: TCP passthrough·내장 CA 지문/만료/CRL·CA Active를 확인한다.
+- Catalog 통신 장애는 NLB8140의 Compiler TG를, CSR/발급 장애는 NLB28140의 CA TG를 확인한다. 각 구간의 TCP passthrough·내장 CA 지문/만료/CRL·CA Active를 구분한다.
 - ACM 갱신, backend PKI 갱신, Agent 내장 CA 갱신은 별도 절차다. 인증 자료를 서로 덮어쓰지 않는다.
 
 [구간별 신뢰·인증서 소유](../architecture/ACM_AND_BACKEND_TLS.md)를 따른다. LB health 통과만으로 인증 연동 정상이라고 판단하지 않는다.
@@ -76,8 +93,8 @@ Server1 전체 장애이면 정상 Foreman2/Puppet2가 신규 연결을 받고, 
 
 | 경로 | 평상시 | 서버 1 장애 시 |
 | --- | --- | --- |
-| foreman-dev.example.internal:443 | NLB → Foreman 1/2 | 정상 서버 2 사용. 공용 DB 등 의존성 정상 전제 |
-| puppet-dev.example.internal:8140 | NLB → Compiler 1/2 | 기존 Agent는 서버 2로 Catalog/Facts/Report 처리 |
+| foreman.zootopia.test.internal:443 | NLB → Foreman 1/2 | 정상 서버 2 사용. 공용 DB 등 의존성 정상 전제 |
+| foreman.zootopia.test.internal:8140 | NLB → Compiler 1/2 | 기존 Agent는 서버 2로 Catalog/Facts/Report 처리 |
 | foreman.zootopia.test.internal:28140 | NLB CA TG → 활성 CA1:8140 | CA 승계 검증 후 CA TG를 CA2:8140으로 전환 |
 
 위 도메인은 예시다. 운영은 별도의 운영용 도메인을 사용한다.
@@ -107,7 +124,7 @@ CA 전용 TG 대상만 바꾸며 Agent의 server/ca_server/ca_port=28140 설정�
 
 서버 2는 자신의 고유 certname·개인키·서버 인증서를 가진다. 같은 CA를 신뢰하고 서버 인증서에는
 공통 Puppet 도메인과 승계 후 사용할 CA 도메인의 SAN이 필요하다. Foreman/Proxy의 허용 목록도 확인한다.
-서버 2가 원래 Compiler로 동작할 때 CA 기능은 비활성이고, 일반 Compiler에 CA 개인키를 상시 복제하지 않는다.
+서버 2가 원래 Compiler로 동작할 때 CA 기능은 비활성이다. EFS 설계를 도입하면 CA 승계 대상만 제한된 권한으로 CA 저장소에 접근하며, 일반 Compiler 전체에 CA 개인키를 배포하지 않는다.
 복원 권한은 장애 복구 담당 경로로 제한한다.
 
 ## 백업 기준
@@ -148,6 +165,10 @@ openssl x509 -in /etc/puppetlabs/puppetserver/ca/ca_crt.pem -noout -subject -iss
 
 ## 2. 복구 자료 선정과 상태 공백 확인
 
+EFS가 정상이고 기존 CA 상태의 일관성·지문·권한을 확인했다면 같은 저장소를 승계하며 백업을 덮어쓰지 않는다.
+아래 백업 선정 절차는 EFS 미도입, 저장소 손상·유실 또는 최신 상태를 사용할 수 없는 경우의 복구 경로다.
+공유 저장소가 비어 있거나 마운트되지 않았으면 새 CA를 생성하지 말고 중단한다.
+
 1. 같은 환경·같은 CA의 최신 일관된 백업을 선택하고 해시·복호화·무결성을 확인한다.
 2. 서버 1의 최신 디스크를 안전하게 확보할 수 있으면 변경을 멈춘 상태의 최신 CA 자료와 대조한다.
 3. CA 인증서 지문을 사전에 기록한 값과 비교하고 인증서/CA 키의 일치 및 전체 체인을 검증한다.
@@ -167,19 +188,40 @@ openssl x509 -in /etc/puppetlabs/puppetserver/ca/ca_crt.pem -noout -subject -iss
 
 1. 서버 2의 현재 설정·서버 인증서·개인키·CA 비활성 상태를 별도로 백업한다.
 2. 복원 중 Agent/설정 자동화가 CA를 초기화하거나 이전 설정을 되돌리지 못하도록 중지한다.
-3. 일관된 cadir 전체를 서버 2에 복원하고 설치 버전에 맞는 소유권·권한·설정 경로를 확인한다.
+3. 정상 EFS를 승계할 때는 예상 filesystem/access point가 실제 cadir에 마운트됐는지 확인한다.
+   백업 복구 경로일 때만 일관된 cadir 전체를 복원한다. 설치 버전에 맞는 소유권·권한·설정 경로를 확인한다.
    CA 상태가 아닌 서버 1의 ssldir 전체를 서버 2에 덮어쓰지 않는다. 서버 2의 고유 신원은 유지한다.
 4. 기존 CA 지문·키 일치·일련번호/발급 목록·최신 CRL·CRL 만료와 Server TLS의 CA 신뢰를 검증한다.
 5. 검증한 설정 절차로 서버 2의 CA 기능을 활성화한다. **새 CA setup/키 생성은 실행하지 않는다.**
    Server1용 ca-init를 장애 복구에 사용하지 않는다. 최초 Server1용 configure도 검토 없이 재실행하지 않는다.
 6. 같은 JVM의 CA 활성화에 puppetserver 재시작이 필요한 경우 계획된 중단으로 처리한다.
    서버 1이 이미 중단된 상태에서 서버 2까지 재시작하면 그동안 Catalog 통신도 중단될 수 있다.
-7. DNS 전환 전에 새 서버를 직접 대상으로 CA 도메인의 SNI·SAN·신뢰 체인 및 실제 CA API 응답을
+7. CA TG 전환 전에 새 서버의 직접8140을 대상으로 CA 도메인의 SNI·SAN·신뢰 체인 및 실제 CA API 응답을
    검증한다. TCP 8140 연결 성공만으로 판정하지 않는다. 이 단계까지 일반 신규 발급은 계속 차단한다.
 
 새 서버도 CA 인증서만 복사해 TLS 서버 인증서로 사용하는 것이 아니다. CA 인증서와 서버 인증서는 용도가 다르다.
 Compiler 1/2의 CRL 배포·갱신 경로도 확인한다. CA 상태를 복원했다고 다른 Compiler의 CRL이
 자동으로 최신화된다고 가정하지 않는다.
+
+### CA2 활성화 스크립트에 반영할 설정
+
+설치된 OpenVox Server 9의 `/etc/puppetlabs/puppetserver/services.d/ca.cfg`를 확인한다.
+Standby에서는 enabled CA 서비스 줄을 비활성화하고 disabled CA 서비스를 활성화하며, 승격 시에는 반대로 전환한다.
+다른 서비스 줄은 보존하고 다음 두 서비스가 동시에 활성화되지 않도록 검사한다.
+
+```text
+# Active에서 활성화할 서비스
+puppetlabs.services.ca.certificate-authority-service/certificate-authority-service
+# Standby에서 활성화할 서비스
+puppetlabs.services.ca.certificate-authority-disabled-service/certificate-authority-disabled-service
+```
+
+설정 기준은 [OpenVox의 ca.cfg 서비스 정의](https://github.com/OpenVoxProject/openvox-server/blob/main/ezbake/config/services.d/ca.cfg)이며 설치한 9.2.0 패키지의 파일과 대조한다.
+파일 수정 후 puppetserver를 재시작한다. 이 설정 파일만 복사해 실행하는 절차가 아니며 위의 fencing·마운트·상태 검증을 먼저 통과해야 한다.
+기존 CA를 승계하므로 `puppetserver ca setup`이나 Server1용 ca-init를 실행하지 않는다.
+설정 관리 원본에도 Active/Standby 역할을 남겨 재부팅·재적용 시 되돌아가지 않게 한다.
+직접 검증은 CA2:8140으로 연결하되 실제 서비스 DNS의 SNI/SAN·신뢰·인증/인가를 확인한다. 공통DNS:28140은 TG 전환 전에는 CA1을 가리키므로 사전 검증에 사용하지 않는다.
+실제 실행 스크립트는 EFS·인스턴스·TG 식별자와 승인 조건을 확정한 뒤 작성한다.
 
 ## 4. CA 타겟그룹 전환
 
@@ -208,22 +250,22 @@ CA 발급·갱신·폐기를 감시하고 인증서/CA/CRL 만료 알림을 확�
 
 ## 6. 실패 시 중단·복귀 기준
 
-- DNS 전환 전 실패: 일반 발급을 열지 않는다. 원인을 해결하고 재검증한다. 서버 1의 fencing은 유지한다.
-- DNS 전환 후 새 발급/폐기 전 실패: 상태 변경이 없음을 확인하고 최신 상태를 가진 검증된 CA로만 복귀한다.
-- 서버 2에서 발급·갱신·폐기 후 실패: **옛 서버 1/백업으로 DNS만 되돌리지 않는다.** 서버 2를 유일한
+- CA TG 전환 전 실패: 일반 발급을 열지 않는다. 원인을 해결하고 재검증한다. 서버 1의 fencing은 유지한다.
+- CA TG 전환 후 새 발급/폐기 전 실패: 상태 변경이 없음을 확인하고 최신 상태를 가진 검증된 CA로만 복귀한다.
+- 서버 2에서 발급·갱신·폐기 후 실패: **옛 서버 1/백업으로 CA TG만 되돌리지 않는다.** 서버 2를 유일한
   최신 기준으로 보존하고 쓰기를 멈춘 뒤 최신 상태를 복귀 대상에 전달·검증한다.
 - 어느 단계든 두 CA 동시 실행 가능성·상태 공백이 해결되지 않으면 발급을 중지하고 수동 조사한다.
 
 서버 1이 복구돼도 CA는 비활성으로 유지한다. 자신의 서버 인증서·코드·CRL·Foreman 연결을 검증한 뒤
 Compiler로 재편입할 수 있다. CA를 다시 서버 1로 옮길 필요는 없으며, 필요 시 별도 계획된 승계로 수행한다.
-CA 담당 목록·DNS·백업 작업과 설정 관리가 새 담당 서버를 기준으로 동작하도록 갱신한다.
+CA 담당 목록·TG 대상·백업 작업과 설정 관리가 새 담당 서버를 기준으로 동작하도록 갱신한다. 같은 NLB 전환에서는 DNS 레코드를 유지한다.
 
 ## 후속 구현과 리허설
 
 - 내장 CA 배치·서비스 설정의 실서버 검증, 암호화 백업·무결성 확인·상태 변경 후 보존 자동화
 - 복구 담당 IAM/KMS/DNS 권한, 서버 1 fencing 및 복귀 후 CA 비활성 보장
 - 두 Compiler CRL 반영과 Foreman CA Proxy 재연결 검증
-- 서버 1 중단, 백업 공백, DNS 지연, 서버 2 재시작, 발급 후 복귀 실패 시나리오 리허설
+- 서버 1 중단, EFS 미마운트/손상, 백업 공백, TG 변경 실패, 서버 2 재시작, 발급 후 복귀 실패 시나리오 리허설
 - 실제 RTO/RPO 확정. 일일 백업 기반 수동 복구를 자동 Active/Standby로 표현하지 않음
 
 관련 설계: [인증서·HA](../architecture/HA_AND_CERTIFICATES.md), [단계별 구축](../installation/PHASED_ROLLOUT.md),
@@ -239,3 +281,75 @@ CA 담당 목록·DNS·백업 작업과 설정 관리가 새 담당 서버를 �
 CA 발급자 자체 교체는 서명 키·발급 상태·CRL·갱신과 Puppet 프로토콜/기존 인증서 호환성을 검증한 뒤
 결정한다. API Gateway/Lambda만으로 내장 CA의 모든 역할이 대체되지는 않는다.
 장애 시 API Gateway·Lambda·비밀 저장소·CA 서비스의 상태와 재시도/멱등성도 별도 점검하도록 확장한다.
+
+## EFS 공유 CA 전환 자동화 설계
+
+이 절은 EFS 기반 단일 활성 CA를 도입할 때의 **구현 설계**다. 현재 저장소에는 EFS 마운트, Standby CA 설정, 실행 가능한 전환 스크립트 또는 AWS 리소스가 구현돼 있지 않다.
+기존 로컬 CA 백업/복원 절차와 구분한다. EFS의 CA 저장소 적합성·권한·SELinux·쓰기 일관성과 실제 전환을 테스트 환경에서 검증한 뒤 적용한다.
+
+### 실행 방식
+
+**SSM은 사용하지 못하는 운영 조건이다.** 후보 방식은 CA1/CA2 밖의 기존 운영 서버 또는 배포 Runner에서 Shell/AWS CLI 또는 Go 전환 프로그램을 실행하는 구성이다.
+사용자가 운영 서버의 CA1/CA2 SSH와 AWS EC2/ELB API 접근이 모두 가능함을 확인했다. 이 접근 방식을 기준으로 설계하되 실제 실행 위치·대상 ID·인증·권한·네트워크는 구현/배포 전에 검증한다.
+1차는 운영자가 한 번 실행하면 순서대로 전환하도록 만들고, 복원·전환 리허설을 통과한 뒤 기존 모니터링의 장애 감지 트리거를 연결한다.
+장애 감지 자체가 CA1 차단 성공을 대신하지 않는다. CA2의 TCP8140 health만으로 CA 활성화를 판정하지 않는다.
+
+```text
+운영자 실행 (검증 후 장애 감지 트리거 추가)
+ → 전환 동시 실행 방지·현재 CA/TG 확인
+ → CA1 EC2 중지 및 stopped 확인
+ → CA2 EFS·기존 CA 상태·자신의 서버 인증서 확인
+ → CA2의 CA 활성화 설정 반영·puppetserver 재시작
+ → CA2 직접8140에서 CA API/신뢰·Proxy 접근 검증
+ → NLB28140의 CA TG 대상을 CA2:8140으로 전환
+ → 최종 발급/기존 Agent 경로 검증·활성 역할 기록·실행 결과 통지
+```
+
+### 단계별 실행 위치와 실패 처리
+
+| 단계 | 실행 위치·기능 | 필수 확인·실패 처리 |
+| --- | --- | --- |
+| 중복 방지 | 단일 Runner의 동시 실행 제어·실행 ID·활성 CA 상태 | 동시 실행/이미 전환된 실행을 거부. 여러 실행기를 도입하면 공통 잠금을 별도로 설계하며 실패 후 잠금 해제도 검토 절차로 처리 |
+| 기존 CA 차단 | Runner에서 EC2 StopInstances/DescribeInstances API 호출 | CA1이 stopped임을 AWS 제어면에서 확인. 중지 요청 실패/상태 불명/권한 오류이면 승격 중단. NLB 제외나 ping 실패만으로 대체하지 않음 |
+| EFS·CA 확인 | Runner→CA2 SSH로 사전 배포한 Shell 검증 | 예상 EFS filesystem/access point가 실제 CA 경로에 마운트됐는지 확인. 키·발급 기록·CRL·기존 CA 지문·권한·노드 인증서/SAN 확인. 빈 로컬 경로/잘못된 EFS/상태 손상은 중단 |
+| CA 활성화 | Runner→CA2 SSH로 활성 역할 설정·ca.cfg 반영 및 puppetserver 재시작 | disabled CA 서비스를 enabled CA 서비스로 바꾸되 다른 서비스 줄 보존. CA setup은 실행하지 않음. 설정 원본·재부팅·재적용에서도 역할이 유지되게 구현 |
+| 직접 검증 | CA2의 실제 호스트:8140 | TG 변경 전 CA API가 기존 CA로 정상 동작하고 필요한 인증/인가가 되는지 확인. 이때 공통DNS:28140은 아직 CA1을 향하므로 사전 검증에 사용하지 않음 |
+| TG 전환 | Runner에서 ELBv2 DeregisterTargets/RegisterTargets/DescribeTargetHealth API 호출 | 대상 ARN과 listener28140의 연결을 확인한 후 기존 CA 대상 제거·CA2:8140 등록. 기존 연결/drain 상태도 확인. 일반 Compiler8140 TG·DNS·리스너는 유지 |
+| 완료 검증 | NLB28140·Foreman Proxy·시험 노드 | 활성 CA 한 대·동일 CA 지문·CA API/CSR·기존 Agent 경로 확인. 새 노드 시험이 필요하면 실제 시험 노드와 승인 정책을 준비 |
+| 완료 기록 | 중앙 활성 역할·실행 로그·알림 | 누가/언제/왜 전환했는지, 이전/새 target·검증·CA 지문 기록. 임의 명령이 아닌 사전 배포·버전 고정한 Shell 작업만 실행 |
+
+CA2 시작/검증/TG 변경에 실패하더라도 이전 CA를 자동 재활성화하지 않는다. 두 CA 동시 실행을 막은 상태로 중단하고 실패 단계·로그·알림을 남긴다.
+Failback은 별도 검증된 역방향 절차로 수행한다. 이전 Primary가 복귀했다고 자동으로 원복하지 않는다.
+CA와 Compiler가 같은 puppetserver 프로세스면 CA 활성화를 위한 재시작이 Compiler에도 영향을 준다.
+CA 전환은 Foreman·로컬 DB 복구를 자동으로 수행하지 않는다. 현재 1단계 Server1+로컬 DB의 전체 장애는 별도 복구가 필요하다.
+
+### 구현 전에 준비할 입력·접근
+
+- AWS 리전, CA1/CA2 인스턴스 ID, CA 전용 target group ARN과 NLB28140 listener ARN
+- EFS filesystem/access point ID·실제 마운트 경로, 승인 CA 지문, 각 서버의 고유 certname와 공통 서비스 DNS SAN
+- 단일 실행 Runner의 위치·운영 책임·동시 실행 제어. CA1/CA2 장애 때도 사용할 수 있는 실행 위치
+- Runner→CA2의 제한된 운영망 SSH 경로·승인 host key·허용 명령에 대한 sudo 권한. SSH host key·접속 계정·sudo 범위를 실제 노드에서 검증
+- Runner→AWS EC2/ELB API 경로와 해당 인스턴스 중지·상태 조회·해당 CA TG 관리에 한정한 IAM 권한. 장기 키를 코드에 넣지 않음
+- SSH 또는 AWS API가 허용되지 않으면, 허용된 원격 명령/가상화 fencing 채널을 먼저 정해야 함. ping/TG 제외를 fencing으로 대체하지 않음
+- Standby CA 비활성 설정과 자동 신규 CA 생성을 막는 마운트 의존성·상태 검사
+- EFS 외부 백업과 리전 DR 계획, 중단 시간·기록 손실 목표 및 시험/롤백 절차
+
+구현 후보는 중앙 Runner의 Shell+AWS CLI 또는 Go 단일 실행 파일과 노드의 제한된 Shell helper다. 대상 노드에 Python 런타임 관리를 추가하지 않는다.
+SSH와 AWS API 접근 가능 여부는 확인됐으며, 실제 실행 위치·대상 입력·검증 조건을 확정한 뒤 실행 가능한 스크립트를 작성한다. CA1에 SSH가 되지 않아도 EC2 제어 API로 차단을 확인할 수 있어야 한다.
+CA2 SSH 성공이나 NLB TCP health만으로 인증서 발급·갱신·폐기·CRL·기존 통신의 실제 성공을 대체하지 않는다.
+이 방식도 CA2 활성화·EFS 호환성을 자동으로 보장하지 않는다. 현재는 설계 문서만 있으며 AWS/서버 설정은 변경하지 않았다.
+
+## 추후 전용 CA 서버 분리
+
+현재는 관리 서버 공동 배치를 유지한다. 전용 CA 서버는 후속 고도화로 두며 지금 설치 조건에 추가하지 않는다.
+전용 서버에도 OpenVox Server의 CA 기능을 설치하되 Foreman 웹/DB를 함께 설치할 필요는 없다. 별도 CA 서버 역시 단일 Active 원칙과 백업·전환 절차가 필요하다.
+
+1. 새 CA 서버에 검증한 버전·CA 설정·고유 certname/개인키와 공통 서비스 DNS SAN을 가진 서버 인증서를 준비한다. 기존 CA가 살아 있을 때 새 서버 신원을 준비한다.
+2. EFS를 도입했다면 같은 CA 상태 저장소를 승계하고, 아니면 기존 CA 전체 상태를 쓰기 중지 후 일관되게 이전한다. 새 CA를 초기화하지 않는다.
+3. 기존 Active를 차단하고 새 서버에서 CA 활성화·재시작·직접 API/신뢰 검증을 수행한다.
+4. CA TG 대상만 새 CA 서버:8140으로 전환하고 NLB28140 경로를 검증한다. 일반 Compiler8140 TG는 기존 관리 서버를 유지한다.
+5. Foreman Smart Proxy의 CA 기능·승인/폐기와 Puppet API·환경/클래스 조회를 별도로 검증한다. 현재 puppet_url은 CA/Puppet API에서 함께 사용하므로 TG 변경만으로 모든 연동이 완료된다고 가정하지 않는다.
+6. 이전 관리 서버의 CA는 비활성으로 유지하고 새 담당·백업·권한·장애 대응 기록을 갱신한다.
+
+같은 CA 신원·최신 상태·신뢰 체인·endpoint/SAN을 유지하면 기존 Agent 인증서를 재발급하거나 server/ca_server/ca_port를 변경할 필요가 없다.
+CA 자체를 교체하는 작업은 이 서버 이전과 다른 절차다. 리전 전체 DR은 EFS Regional만으로 해결되지 않으므로 별도 리전의 상태 복구·fencing·NLB와 DNS 전환을 준비한다.

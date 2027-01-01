@@ -103,3 +103,10 @@ CA 복구는 기존 CA 상태 승계·fencing·CA 타겟그룹 전환 절차를 
 - [TLS target group의 인증서 검증 범위](https://docs.aws.amazon.com/elasticloadbalancing/latest/network/load-balancer-target-groups.html)
 - [NLB hairpin / client IP preservation](https://docs.aws.amazon.com/elasticloadbalancing/latest/network/load-balancer-troubleshooting.html)
 - [NLB health check와 fail-open](https://docs.aws.amazon.com/elasticloadbalancing/latest/network/target-group-health-checks.html)
+
+## CA 서버 배치 변경과 인증서 유지
+
+현재 CA는 관리 서버에 공동 배치하며 전용 CA 서버는 추후 분리한다. Server2 도입 후 CA는 한 대만 활성화한다.
+EFS Regional은 전체 CA 상태 저장소의 검증 대상이다. 서버별 ssldir·개인키는 공유하지 않으며 EFS 외부 백업도 유지한다.
+같은 CA 신원·최신 상태·체인·공통 endpoint/SAN을 유지해 승계하면 기존 Agent 인증서를 재발급하거나 DNS/Agent 설정을 바꾸지 않는다.
+CA2 직접 API 검증 후 CA TG만 바꾸고 Foreman Proxy의 CA/Puppet API 연동까지 확인한다. 수동 전환·전용 서버 이전은 [장애 대응](../operations/FAILURE_RUNBOOK.md)을 따른다.

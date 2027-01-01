@@ -40,7 +40,8 @@ flowchart LR
     F --> D["PostgreSQL\n공용 RDS PostgreSQL Multi-AZ 권장"]
     P -->|"7443 / ENC·Facts·Report"| L
     L -->|"TCP 7443 → TCP 443 / 서비스 TG"| F
-    A -.->|"별도 ca_server"| C["CA endpoint\n단일 Active / 별도 상태 관리"]
+    A -.->|"CA TCP28140"| L
+    L -.->|"CA 전용 TG:8140"| C["공동 배치 CA 한 대 활성 / 추후 전용 서버"]
 ```
 
 ## HA에서 지금 정할 것과 나중에 정할 것
@@ -89,4 +90,11 @@ ASG의 고정 대수 운영과 부하에 따른 동적 증감은 구분한다. m
 
 - [NLB 동일 대상 연결/hairpin 제한](https://docs.aws.amazon.com/elasticloadbalancing/latest/network/load-balancer-troubleshooting.html)
 
-장애 예시와 앱/DB health check·NLB fail-open 조건은 [3포트 구성](ACM_AND_BACKEND_TLS.md#장애-예시)을 따른다.
+장애 예시와 앱/DB health check·NLB fail-open 조건은 [4개 listener 구성](ACM_AND_BACKEND_TLS.md#장애-예시)을 따른다.
+
+## CA 공동 배치와 추후 분리
+
+현재는 관리 서버에 CA를 공동 배치한다. Server2 추가 시 한 대만 활성화하고 CA TG에도 그 한 대만 등록한다.
+EFS Regional의 CA 상태 공유는 검증 후 도입하며 이중 쓰기 방지·서버 밖 백업은 별도로 필요하다.
+전용 CA 서버로 분리할 때도 공통 DNS와 NLB28140은 유지하고 CA TG 대상만 이전한다. 일반 Compiler TG는 유지한다.
+수동 전환과 SSM 없는 SSH·AWS API 자동화, Proxy 연동 검증은 [장애 대응](../operations/FAILURE_RUNBOOK.md)을 따른다. 해당 실행 코드는 아직 없다.

@@ -27,7 +27,7 @@ foreman_register \
 인자 순서는 접속 정보 4개 → 노드/조직/위치 → 그룹/환경/Role → Proxy 2개 → deploy_env/관리 여부 → 선택 team/dr_site다.
 앞의 14개는 필수이며 마지막 두 값은 생략하거나 빈 문자열을 전달할 수 있다.
 PAT 원문을 코드·user-data에 적거나 export하지 않고 set +x 상태에서 전달한다.
-함수는 Bash·curl·jq가 필요하며 PAT는 curl stdin으로 전송한다. 전체 예시의 AWS CLI는 호출자가 SSM PAT를 조회하는 부분이다.
+함수는 Bash·curl·jq가 필요하며 PAT는 curl stdin으로 전송한다. **SSM은 사용할 수 없는 운영 조건이다.** register-call.sh에 남은 SSM PAT 조회는 이전 예시이며 현재 환경에서 그대로 실행하지 않는다. 호출자가 승인된 비밀 공급 경로에서 PAT를 받아 비공개 변수로 함수에 전달하도록 해당 부분을 교체해야 한다. 공급 경로 확정과 예시 코드 변경은 후속 작업이다. CA 전환 자동화의 SSH/AWS API 방식과 등록 PAT 공급은 별개다.
 
 ## Go
 

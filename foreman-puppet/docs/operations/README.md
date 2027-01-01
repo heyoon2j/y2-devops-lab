@@ -16,7 +16,8 @@
 | 서비스 설정 반영·실패 | [서비스 변경 정책](../policy/SERVICE_CHANGE_POLICY.md) |
 | 버전 기준·보안 업데이트 | [설치 버전 표](../../bootstrap/README.md#설치할-패키지)와 아래 업데이트 절차 |
 | Java·런타임 교체 | [런타임 관리](../../bootstrap/REFERENCE.md#java와-런타임-관리) |
-| 장애·CA 승계·복원 | [장애 대응](FAILURE_RUNBOOK.md) |
+| CA 전환 자동화 설계 | [EFS·외부 Runner 전환 흐름](FAILURE_RUNBOOK.md#efs-공유-ca-전환-자동화-설계) — 설계 단계, 실행 코드 미구현 |
+| 장애·CA 승계·복원 | [장애 대응](FAILURE_RUNBOOK.md) — 공동 배치 CA 수동 전환·EFS/백업 분기·추후 전용 CA 이전 |
 
 ## 설치에서 운영으로 넘어갈 조건
 
@@ -102,3 +103,9 @@ CA 장애에서 새 CA를 생성해 기존 상태를 대체하지 않는다. 기
 기존 서버 최초 설치용 bootstrap을 주기적으로 재실행하는 방식으로 운영하지 않는다.
 
 반입 패키지 교체 시에는 `bootstrap/packages/rpm/`와 검증 기록을 갱신하고 metadata를 다시 준비한다. `bootstrap/server/repo.sh`의 plan·서명 검증을 다시 거친다. 실제 업그레이드는 백업·정확한 버전 핀·변경 절차에 따라 진행하며 최초 CA 초기화나 DB 초기화를 반복하지 않는다.
+
+## 현재 CA 운영 결정
+
+현재는 관리 서버에 CA를 공동 배치한다. Server2 도입 후에도 CA는 한 대만 활성화한다. EFS 상태 공유는 검증 후 적용하며 백업을 대신하지 않는다.
+수동 전환은 기존 CA 차단 → CA2 SSH 스크립트의 활성화·직접 검증 → API/콘솔 CA TG 변경 순서다. 같은 NLB 전환에서는 DNS·Agent 설정을 유지한다.
+전용 CA 서버 분리와 SSM 없는 SSH·AWS API 자동화는 후속 과제이며 실제 실행 코드는 미구현이다. 상세 절차는 [장애 대응](FAILURE_RUNBOOK.md) 한 곳에서 관리한다.

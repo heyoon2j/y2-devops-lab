@@ -66,8 +66,9 @@ Agent는 Puppet Server에 Report를 보내고, Server의 연동이 Foreman에 �
 
 ```ini
 [main]
-server = puppet-dev.example.internal
-ca_server = puppet-ca-dev.example.internal
+server = foreman.zootopia.test.internal
+ca_server = foreman.zootopia.test.internal
+ca_port = 28140
 certname = <unique-node-certname>
 
 [agent]
@@ -101,3 +102,10 @@ none/reload/restart 정책은 별도로 구현하고 상시 감시는 Zabbix에 
 - [Agent 설정 개요](https://help.puppet.com/core/current/Content/PuppetCore/settings_agents_all_nodes.htm)
 - [설정 전체 Reference](https://help.puppet.com/core/current/Content/PuppetCore/Markdown/configuration.htm)
 - 옵션 동작은 저장소의 Puppet 8.10.0 코드에서도 확인했으나 배포 버전의 실환경 검증은 별도다.
+
+## CA 장애 전환 시 Agent 설정
+
+현재 공동 배치 CA에서 CA2 또는 추후 전용 CA 서버로 승계할 때 같은 CA 신원·최신 상태·체인·서비스 endpoint/SAN을 유지한다.
+이 조건을 충족하면 Agent 인증서를 일괄 재발급하거나 server/ca_server/ca_port=28140을 바꿀 필요가 없다.
+발급·갱신 중 장애 요청은 실패할 수 있으므로 전환 후 재시도와 실제 수령 결과를 확인한다. CA 교체나 리전 DR의 endpoint 변경은 별도 절차다.
+전환은 관리 측 [장애 대응](FAILURE_RUNBOOK.md)을 따르며 Agent에서 CA를 새로 생성하지 않는다.

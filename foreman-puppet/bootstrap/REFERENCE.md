@@ -16,6 +16,47 @@ config/server.json·config/agent.json은 직접 편집하는 입력이고 템플
 JSON에 비밀번호·PAT·개인키 내용을 넣지 않는다. 환경별 수정 입력은 별도 보관하고 pull 전에 백업한다.
 config/package-lists는 설치할 패키지 이름이며, packages는 다운로드한 실제 파일이다. 상대 파일 경로는 bootstrap 기준이다.
 
+## server.json 속성 설명
+
+실제 입력은 [config/server.json](config/server.json)이다. 이미 합의한 DNS·포트·최초 CA 모드는 채워져 있다. null인 버전과 지문을 임의 값으로 바꾸지 않고 실제 반입 파일로 확인한다.
+
+표의 `<…>`는 설명용 자리표시자이며 그대로 입력하면 안 된다. 예시 버전도 실제 반입 패키지와 대조한다. 아직 확인하지 않은 지문·해시·버전은 입력 JSON의 null을 유지한다.
+
+| 속성 | 의미·현재 기준 | 예시 |
+| --- | --- | --- |
+| os.id / os.version / os.architecture | 관리 서버 OS·주 버전·CPU. 현재 rocky / 9 / x86_64 | `"rocky"` / `"9"` / `"x86_64"` |
+| host_fqdn | Server1 자체의 고유 DNS. 현재 server1.test.internal | `"server1.test.internal"` |
+| puppet_certname | Server1의 OpenVox 인증서 신원. 최초 구성은 host_fqdn과 동일. NLB ACM 인증서 이름을 지정하는 항목이 아님 | `"server1.test.internal"` |
+| foreman_fqdn | 웹/API 접속 이름. 현재 foreman.zootopia.test.internal, NLB443 | `"foreman.zootopia.test.internal"` |
+| foreman_service_fqdn | ENC·Facts·Report·Proxy 내부 연동 이름. 같은 공통 DNS의 NLB7443 사용 | `"foreman.zootopia.test.internal"` |
+| puppet_fqdn | Agent의 일반 Catalog 통신 이름. 같은 공통 DNS의 NLB8140 사용 | `"foreman.zootopia.test.internal"` |
+| ca_fqdn / ca_port | 인증서 발급·갱신 경로. 같은 공통 DNS / 28140. NLB 뒤 CA는8140 | `"foreman.zootopia.test.internal"` / `28140` |
+| ca_mode | 최초 Server1의 내장 CA 배치 모드. internal_primary 유지. CA2 승격 스위치로 사용하지 않음 | `"internal_primary"` |
+| repository_keys.foreman / openvox | RPM 서명 키의 승인된 40자리 주 지문. 서비스 TLS CA 지문과 다름. 받은 키와 신뢰할 별도 출처를 대조 | `"<Foreman 40자리 주 지문>"` / `"<OpenVox 40자리 주 지문>"` |
+| repository_key_files.foreman / openvox | 서명 검증용 로컬 GPG 공개키 파일. 상대 경로는 bootstrap 기준 | `"packages/keys/foreman.asc"` / `"packages/keys/openvox.asc"` |
+| package_versions | foreman·foreman-installer·foreman-proxy·openvox-agent·openvox-server·rubygem-foreman_puppet·postgresql-server의 정확한 VERSION-RELEASE. 축약 제품 버전만 넣지 않음 | `"foreman-installer": "5.0.1-1.el9"` — 받은 RPM과 대조 |
+| repositories.mode | existing 유지. 외부 제품 repo 등록 대신 반입 저장소를 사용 | `"existing"` |
+| repositories.enabled_ids | 설치 시 허용할 저장소 ID 목록. foreman-import와 필요한 승인 OS/DB repo ID를 실제 서버에서 확인 | `["foreman-import", "<승인 OS 저장소 ID>", "<승인 DB 저장소 ID>"]` |
+| repositories.local_id | 생성할 file:// 저장소 ID. 현재 foreman-import | `"foreman-import"` |
+| repositories.local_path | RPM과 repodata가 있는 경로. 현재 packages/rpm, bootstrap 기준 | `"packages/rpm"` |
+| service_tls_paths.foreman_directory | Foreman 내부 TLS용 인증서·키 사본의 기준 디렉터리. 기본 /etc/pki/tls | `"/etc/pki/tls"` |
+| service_tls_paths.proxy_directory | Proxy 내부 TLS용 인증서·키 사본의 기준 디렉터리. 기본 /etc/foreman-proxy | `"/etc/foreman-proxy"` |
+| directory_reference | 서비스별 설치·설정·로그·CA·SSL·Java 경로를 기록한 참고 목록. 스크립트는 읽지 않으며 값을 바꿔도 설치 경로가 변경되지 않음 | `directory_reference.foreman.configuration: "/etc/foreman"` — 참고용 |
+
+키·경로 목록의 세부 의미는 [리눅스 경로](../docs/operations/LINUX_PATHS.md), 통신과 인증서 용도는 [구간별 TLS](../docs/architecture/ACM_AND_BACKEND_TLS.md)를 따른다.
+Java 버전은 현재 package_versions 입력 대상이 아니며 [설치 시작 안내](README.md)의 별도 RPM 설치·실행 경로 검증 단계를 따른다.
+
+### 반입 RPM에서 버전 확인
+
+프로젝트 루트에서 조회만 한다. 설치 명령이 아니다.
+
+```sh
+rpm -qp --qf '%{NAME} %{VERSION}-%{RELEASE} %{ARCH}\n' bootstrap/packages/rpm/*.rpm
+```
+
+출력의 패키지 이름과 VERSION-RELEASE를 package_versions의 같은 이름에 입력한다. PostgreSQL을 내부 repo에서 설치한다면 해당 repo의 정확한 후보를 확인한다.
+동일 패키지의 여러 버전이 있으면 승인한 하나를 선택하며 의존성·서명을 검증한다.
+
 ## 개발/운영 Server1의 단계
 
 관리 서버는 repo.sh → Java RPM 수동 설치·경로 지정 → openvox-install.sh → foreman-install.sh → ca-init.sh → configure.sh 순서다.
@@ -27,6 +68,8 @@ CA는 기존 상태를 재생성하지 않으며 최초 구성 후 전체 상태
 [구성 계획](../docs/architecture/dev-plan.yaml)은 실행 입력이 아니다. AWS/NLB를 이 설치기가 생성하지 않는다.
 
 ## Agent 설치·인증서 등록
+
+실제 입력은 [config/agent.json](config/agent.json)이다. 이 파일은 대상 노드 한 대의 설치 입력이며 전체 노드 공통의 고정 certname을 뜻하지 않는다. 현재 Ubuntu 24.04 x86_64는 첫 검증 노드 예시로, 실제 대상에 맞춰 확인한다.
 
 외부 repo 등록 단계는 없다. OS·CPU가 같은 대상 노드에서 반입한 Agent·의존성 번들을 사용한다.
 예: bootstrap/packages/agent/ubuntu-24.04-x86_64/ 안에 DEB와 SHA256SUMS를 넣는다. Rocky/AL은 별도 폴더에 RPM을 넣는다.
@@ -45,15 +88,20 @@ sha256sum SHA256SUMS
 마지막 64자리 값을 승인된 별도 기록으로 보관하고 config/agent.json의 packages.manifest_sha256에 넣는다.
 번들과 함께 받은 검증되지 않은 목록을 그대로 신뢰하지 않는다. 이는 자체 생성한 해시만으로 공식 출처를 증명한다는 뜻이 아니다.
 
-| Agent 입력 | 내용 |
-| --- | --- |
-| os | 실제 OS·버전·CPU. x86_64/aarch64 입력이며 DEB 내부 arch는 amd64/arm64 |
-| packages.path | 해당 OS·CPU 번들 경로 (예: packages/agent/ubuntu-24.04-x86_64) |
-| packages.manifest_sha256 | 승인한 SHA256SUMS 자체의 SHA256 |
-| package_versions.openvox-agent | 반입 패키지의 정확한 VERSION-RELEASE. AL2는 8.33.0, 나머지는 9.4.0 기준 |
-| repository_key_files.openvox·repository_keys.openvox | RPM일 때만 필요한 로컬 공개키 경로·40자리 주 지문 |
-| puppet_fqdn·ca_fqdn·ca_port·certname·puppet_environment | 공통 서비스 DNS·CA28140·노드 신원·코드 환경 |
-| puppet_ca_fingerprint | 별도 신뢰 경로로 확인한 내장 CA SHA256 지문 |
+표의 `<…>`는 설명용 자리표시자이며 그대로 입력하면 안 된다. 예시 버전도 실제 반입 패키지와 대조한다. 아직 확인하지 않은 지문·해시·버전은 입력 JSON의 null을 유지한다.
+
+| Agent 입력 | 내용 | 예시 |
+| --- | --- | --- |
+| os | 실제 OS·버전·CPU. x86_64/aarch64 입력이며 DEB 내부 arch는 amd64/arm64 | `{"id":"ubuntu","version":"24.04","architecture":"x86_64"}` |
+| packages.path | 해당 OS·CPU 번들 경로 (예: packages/agent/ubuntu-24.04-x86_64) | `"packages/agent/ubuntu-24.04-x86_64"` |
+| packages.manifest_sha256 | 승인한 SHA256SUMS 자체의 SHA256 | `"<SHA256SUMS 파일의 64자리 SHA256>"` |
+| package_versions.openvox-agent | 반입 패키지의 정확한 VERSION-RELEASE. AL2는 8.33.0, 나머지는 9.4.0 기준 | `"9.4.0-<실제 패키지 RELEASE>"` — DEB/RPM 조회 결과 사용 |
+| repository_key_files.openvox·repository_keys.openvox | RPM일 때만 필요한 로컬 공개키 경로·40자리 주 지문 | `"packages/keys/openvox.asc"` / `"<OpenVox 40자리 주 지문>"` |
+| puppet_fqdn | Agent가 Catalog를 요청할 서버 이름. 현재 foreman.zootopia.test.internal, 기본8140 | `"foreman.zootopia.test.internal"` |
+| ca_fqdn / ca_port | CA 접속 이름·외부 포트. 현재 같은 공통 DNS / 28140 | `"foreman.zootopia.test.internal"` / `28140` |
+| certname | 대상 Agent마다 다른 고유 신원. Foreman 등록 호스트 이름과 일치시키며 Server1 certname을 복사하지 않음 | `"aws-dev-node-001.test.internal"` — 대상마다 다르게 지정 |
+| puppet_environment | Agent가 사용할 Puppet 코드 환경. 개발 development / 운영 production. Foreman 분류와 일치 | `"development"` |
+| puppet_ca_fingerprint | Server1 내장 CA 구성 후 별도 신뢰 경로로 확인할 CA 인증서의 SHA256 지문. GPG 키 지문·ACM 지문과 다름 | `"<내장 CA 인증서의 SHA256 지문>"` — 실제 CA 구성 후 확인 |
 
 ```sh
 bash bootstrap/agent/install.sh
@@ -66,6 +114,7 @@ RPM은 공개키 지문·모든 RPM 서명도 검사하고 dnf/yum --disablerepo
 DEB는 해시로 승인한 반입 파일만 전달하고 외부 APT source를 비우며 --no-download로 설치한다. 개별 DEB GPG 서명을 검사한다고 주장하지 않는다.
 OS 의존성 RPM의 승인 키는 사전에 준비하고, 누락 의존성이 있으면 실패를 우회하지 말고 번들을 보충한다.
 단일 번들에 Agent 버전은 하나만 둔다. SHA256SUMS는 모든 설치 패키지를 파일명만으로 정확히 한 번씩 나열한다.
+Role·deploy_env·team·dr_site·puppet_managed는 Foreman 등록/중앙 분류 값이므로 agent.json에 추가하지 않는다.
 config는 puppet.conf를 작성하고 인증서 bootstrap 명령을 안내한다. 자동 CSR 승인·정기 실행 활성화는 하지 않는다.
 내장 CA 지문 검증·CSR 승인·첫 적용·Foreman Report·두 번째 무변경 성공을 확인한 뒤 정기 실행을 활성화한다.
 패키지 설치 스크립트 자체의 동작/서비스 시작 여부도 테스트 노드에서 확인한다.
@@ -163,3 +212,9 @@ SELinux를 사용하는 Rocky에서는 사용자 경로의 적절한 fcontext �
 RPM 서명 공개키는 서비스 TLS와 다른 용도이며 반입 RPM도 서명·승인 키 지문 검증을 유지한다.
 
 서비스별 실제 리눅스 설정·로그·데이터 경로와 조회 명령은 [리눅스 경로 안내](../docs/operations/LINUX_PATHS.md)를 따른다.
+
+## CA 설치 범위와 후속 구성
+
+현재 bootstrap은 관리 Server1에 공동 배치하는 최초 내장 CA 구성을 대상으로 한다. EFS 마운트·CA2 비활성 Standby·전환 스크립트·전용 CA 서버 설치를 자동 수행하지 않는다.
+Server1용 ca-init/configure를 CA2 승격에 그대로 재실행하지 않는다. 기존 CA 승계 시 새 CA를 생성하지 않으며 서버별 certname/개인키도 고유하게 유지한다.
+전용 CA는 추후 분리한다. EFS 검증·fencing·SSH 활성화/직접 검증·CA TG 변경과 SSM 없는 자동화 계획은 [장애 대응](../docs/operations/FAILURE_RUNBOOK.md)을 따른다.

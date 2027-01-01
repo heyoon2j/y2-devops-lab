@@ -76,8 +76,9 @@ Foreman API나 등록 명령의 실제 인자 이름은 아니다.
 | `DR_SITE` | 선택 | `primary`, `secondary` | Foreman 호스트 파라미터. 기본값 없이 미설정도 허용한다. |
 | `PUPPET_ENV` | 필수 | `development`, `production` | `dev/development`, `prd/production` 매핑으로 Foreman 호스트와 Agent의 코드 환경을 설정한다. Fact는 아니다. |
 | `FOREMAN_URL` | 필수 | `https://foreman.example.internal` | 등록 요청 대상. 개발·운영 관리 서버가 분리되면 환경에 맞는 주소를 전달한다. |
-| `PUPPET_SERVER` | 필수 | `puppet.example.internal` | Agent의 Puppet Server 연결 대상이다. |
-| `PUPPET_CA_SERVER` | 필수 | `puppet-ca.example.internal` | HA 구성에서 Compiler와 분리한 CA endpoint다. |
+| `PUPPET_SERVER` | 필수 | `foreman.zootopia.test.internal` | Agent의 Puppet Server 연결 대상이다. |
+| `PUPPET_CA_SERVER` | 필수 | `foreman.zootopia.test.internal` | 공통 NLB DNS이며 CA TG 대상과 물리 서버를 분리한다. |
+| `PUPPET_CA_PORT` | 필수 | `28140` | NLB CA listener → 활성 CA:8140. 일반 Compiler8140과 구분한다. |
 | `CERTNAME` | 필수 | `aws-dev-node-001.example.internal` | Foreman 호스트 식별자와 일관되게 사용할 고유한 Puppet 노드 이름이다. |
 | 등록 인증정보 | 등록 방식에 따라 필수 | 만료·권한이 제한된 등록 토큰 등 | 선택한 Foreman 등록 방식에 맞춰 제공하며 Facts에 저장하지 않는다. |
 
@@ -274,6 +275,10 @@ Foreman에서 실행을 유도하는 Remote Execution은 선택 기능이며 별
 
 ## 추후 TODO
 
+- [ ] 전용 CA 서버: 현재 관리 서버 공동 배치를 유지하고 추후 동일 CA 신원·전체 상태·DNS:28140을 유지해 CA TG만 이전한다. Proxy의 CA/Puppet API도 검증한다.
+- [ ] EFS Regional CA 상태 저장소 적합성·권한·마운트 실패 차단·외부 백업/리전 DR 검증. 서버별 ssldir는 공유하지 않는다.
+- [ ] SSM 없는 CA 전환: 외부 Runner에서 EC2 fencing → CA2 SSH 활성화·직접 검증 → ELB API TG 변경. 먼저 운영자 실행, 검증 후 자동 트리거. [장애 대응](../operations/FAILURE_RUNBOOK.md)을 기준으로 구현한다.
+
 - [ ] CA/인증 고도화: API Gateway + Lambda로 등록 인증 및 CSR 승인·폐기 대행을 전환한다.
   CA 발급자 자체 교체는 별도 서명/상태 저장 기반과 Puppet CA API·갱신/CRL·기존 인증서 이전 검증 후 결정한다.
 
@@ -296,5 +301,5 @@ API 인증은 [등록 인증 설계](LOOKUP_AND_REGISTRATION.md#최초-user-data
 최초 등록은 [Bash/Go 직접 API 구현](../installation/USER_DATA_REGISTRATION.md)을 제공한다. Bash 함수는 curl+jq를,
 Go 함수는 net/http를 사용한다. 기존 Ruby 등록 실행기는 제거했으며 두 구현은 함수 입력값으로 JSON을 생성하고 POST를 한 번 보낸다. overwrite=false는 함수에서 고정한다.
 
-1단계부터 같은 NLB의 웹 443(ACM)·내부 연동 7443(TCP → 443)·Agent 8140(TCP)을 사용한다.
+1단계부터 같은 NLB의 웹 443(ACM)·내부 연동 7443(TCP → 443)·Agent 8140(TCP)·CA 28140(TCP → 8140)을 사용한다.
 [구간별 인증서·설치 연결 경로](ACM_AND_BACKEND_TLS.md)를 따른다.

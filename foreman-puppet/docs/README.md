@@ -20,7 +20,7 @@
 | [설치 기술 상세](../bootstrap/REFERENCE.md) | 실행기 보호 조건·Agent 설정·런타임 교체 |
 | [NLB 설정](installation/NLB_CONFIGURATION.md) | Listener·Target Group·SG·Health 기준 |
 | [리눅스 서비스 경로](operations/LINUX_PATHS.md) | 설치·설정·로그·CA·키·DB 위치와 실제 확인 명령 |
-| [장애 대응](operations/FAILURE_RUNBOOK.md) | 장애 시 복원·CA 상태 승계 |
+| [장애 대응](operations/FAILURE_RUNBOOK.md) | 수동 CA 전환·EFS/백업 복구 분기·추후 전용 CA 이전·자동화 설계 |
 
 **서버 버전·실행 순서는 설치 시작 안내**, **반복 관리 순서는 운영·관리 안내**가 기준이다.
 아키텍처 문서는 역할/설계, 정책 문서는 Role·적용 제외·서비스 정책을 담당한다.
@@ -34,7 +34,7 @@ AI 요청서는 작업 인계용이며 직접 설치 실행서나 설치 성공 
 
 | 문서 | 내용 |
 | --- | --- |
-| [ACM_AND_BACKEND_TLS.md](architecture/ACM_AND_BACKEND_TLS.md) | 1단계부터 사용하는 NLB 443·7443·8140 |
+| [ACM_AND_BACKEND_TLS.md](architecture/ACM_AND_BACKEND_TLS.md) | 1단계부터 사용하는 NLB 443·7443·8140·28140 |
 | [ARCHITECTURE_GUIDE.md](architecture/ARCHITECTURE_GUIDE.md) | Foreman / OpenVox 구성과 아키텍처 |
 | [CAPACITY_PLAN.md](architecture/CAPACITY_PLAN.md) | AWS 배치와 노드 규모에 따른 단계별 구성 |
 | [ENVIRONMENTS.md](architecture/ENVIRONMENTS.md) | Host Group과 Puppet Environment |
@@ -79,3 +79,9 @@ AI 요청서는 작업 인계용이며 직접 설치 실행서나 설치 성공 
 
 
 </details>
+
+## CA 관련 문서 읽는 순서
+
+[단계별 구축](installation/PHASED_ROLLOUT.md)에서 현재 공동 배치와 후속 전용 CA 분리 시점을 확인한다.
+[인증서·HA](architecture/HA_AND_CERTIFICATES.md)는 구성 원칙, [장애 대응](operations/FAILURE_RUNBOOK.md)은 전환·복구의 단일 기준이다.
+[설치 시작 안내](../bootstrap/README.md)는 현재 코드의 설치 범위만 설명하며 EFS·Standby·자동 전환이 구현됐다는 의미는 아니다.

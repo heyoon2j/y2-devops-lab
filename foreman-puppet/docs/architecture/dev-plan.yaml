@@ -61,7 +61,7 @@ load_balancer:
       target_protocol: TCP
       target_port: 8140 # External CA port only; no local 28140 listener.
       active_targets: [server1] # Exactly one active CA, even after Compiler scale-out.
-      failover: manual_after_fencing_restore_and_validation
+      failover: manual_after_fencing_state_validation_and_ssh_activation
       preserve_client_ip_enabled: false
       proxy_protocol_v2_enabled: false
       allowed_clients: managed_nodes_and_management_servers
@@ -123,6 +123,30 @@ pki:
   agent_trust: openvox_internal_ca
   issuance_model: internal_primary
   autosign: false
+  ca_topology:
+    current: colocated_on_management_server1
+    phase3: one_active_one_disabled_standby_on_management_servers
+    state_storage_candidate: efs_regional
+    storage_status: design_only_not_implemented_or_validated
+    cadir_mount_candidate: /etc/puppetlabs/puppetserver/ca
+    share_node_ssldir: false
+    simultaneous_ca_writers: false
+    healthy_storage_action: reuse_existing_ca_state
+    lost_or_corrupt_storage_action: validated_consistent_backup_restore
+    manual_failover: [fence_old_ca, ssh_activate_and_validate_ca2_directly, change_ca_target_group_via_api_or_console, validate_nlb_and_proxy]
+    same_nlb_failover_changes_dns_or_agent_config: false
+    future_dedicated_ca:
+      status: deferred
+      preserve: [ca_identity, complete_current_state, service_dns, external_port_28140]
+      revalidate: [server_identity_and_sans, smart_proxy_ca_and_puppet_apis, agent_lifecycle]
+    automation:
+      status: design_only_not_implemented
+      runner_location: null
+      channels: [ssh, aws_ec2_api, aws_elbv2_api]
+      channel_availability: confirmed_by_user_subject_to_deployment_validation
+      ssm_available: false
+      first_trigger: operator
+      future_trigger: monitoring_after_rehearsal
 backup:
   external_destination: null
 required_agent_platforms:

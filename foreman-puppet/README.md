@@ -38,3 +38,9 @@ foreman-puppet/
 [분류표·예제·후속 TODO](docs/architecture/PROJECT_REFERENCE.md)는 필요할 때 참고한다.
 
 관리 서버는 bootstrap/server/의 5단계, Agent는 bootstrap/agent/의 설치·설정 2단계를 사용한다. 외부 저장소 등록 템플릿은 없으며 받은 RPM/DEB로 설치한다. 구성 계획 YAML은 docs/architecture/dev-plan.yaml에 둔다.
+
+## CA 운영 방향
+
+현재는 관리 서버에 OpenVox CA를 공동 배치하고, Server2 도입 후에도 한 대만 활성화한다. 전용 CA 서버는 추후 분리한다.
+EFS Regional 상태 공유는 검증 대상이며 아직 구현하지 않았다. 백업·복원 시험과 기존 CA 차단은 별도로 필요하다.
+수동 전환 순서와 SSM 없는 SSH·AWS API 자동화 계획은 [장애 대응](docs/operations/FAILURE_RUNBOOK.md), 구축 순서는 [단계별 계획](docs/installation/PHASED_ROLLOUT.md)을 따른다.

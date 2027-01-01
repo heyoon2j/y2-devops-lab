@@ -54,8 +54,9 @@ Multi-AZ DB instance: Primary + Standby"]
     F2 --> D
     P1 -->|"7443 / ENC·Facts·Report"| L
     P2 -->|"7443 / ENC·Facts·Report"| L
-    A -.->|"별도 ca_server / PKI 방식에 따름"| C["CA: 단일 Active
-장애 전환은 별도 구현"]
+    A -.->|"CA TCP28140"| L
+    L -.->|"CA TG:8140 / 한 대만"| C["현재 관리 서버 공동 배치 CA
+추후 전용 CA 서버 분리"]
 ```
 
 NLB의 Foreman target group과 Compiler target group에 각각 해당하는 두 EC2 포트를 등록한다.
@@ -88,9 +89,9 @@ DB를 외부화해도 애플리케이션의 모든 상태가 자동 공유되는
 ### CA는 별도 HA 항목
 
 Foreman DB의 RDS에는 Puppet CA 개인키·serial·CSR·서명 인증서·CRL 등 CA 상태가 자동 저장되지 않는다.
-사내 CA 직접 발급이면 외부 PKI의 발급/배포/HA 절차를 따른다.
-Puppet Intermediate CA를 선택하면 EC2 중 한 대 또는 별도 위치에서 단일 Active로 운영하고,
-상태 보존·Standby 전환·fencing·ca_server 경로를 따로 구현한다.
+현재는 OpenVox 내장 CA를 관리 서버에 공동 배치한다. Server2 도입 후 한 대만 활성화하고 다른 한 대의 CA는 비활성으로 유지한다.
+EFS Regional의 CA 상태 공유를 검증하되 EFS 자체를 전환 자동화나 백업으로 간주하지 않는다. 전용 CA 서버는 추후 분리한다.
+기존 CA 차단 → CA2 SSH 활성화·직접 검증 → CA TG 변경(API/콘솔)을 따르며 [장애 대응](../operations/FAILURE_RUNBOOK.md)에 상세 절차를 둔다.
 두 EC2에서 동일 CA를 독립적으로 초기화하거나 동시에 발급하지 않는다.
 CA 전환 구현 전에는 EC2 1대 장애에도 신규 등록/서명/폐기를 계속할 수 있다고 보장하지 않는다.
 
@@ -101,14 +102,14 @@ Redis/작업 실행 계층은 선택한 플러그인이 요구하면 별도 관�
 
 ## 3. 접속 이름과 통신
 
-개발 예시 이름이며 실제 조직 도메인은 아직 미정이다.
+개발의 합의한 접속 이름이다. 운영은 별도 이름과 CA 신원을 사용한다.
 
 | 논리 이름 | 용도 | 1단계 → 3단계 |
 | --- | --- | --- |
-| `foreman-dev.example.internal` | ACM 웹·PAT 등록 API | 기존 NLB Foreman TG: Server1 → Server1/2 |
-| `foreman-svc-dev.example.internal` | ENC/Facts/Report·Proxy→Foreman mTLS, TCP 7443 | 기존 NLB 서비스 TG: Server1 → Server1/2 |
-| `puppet-dev.example.internal` | Agent Catalog 통신 | 기존 NLB Compiler TG: Server1 → Server1/2 |
-| `puppet-ca-dev.example.internal` | Puppet CA 방식의 인증서 요청 | 같은 관리 VM 또는 선택한 CA 구성 |
+| `foreman.zootopia.test.internal:443` | ACM 웹·PAT 등록 API | 기존 NLB Foreman TG: Server1 → Server1/2 |
+| `foreman.zootopia.test.internal:7443` | ENC/Facts/Report·Proxy→Foreman mTLS, TCP 7443 | 기존 NLB 서비스 TG: Server1 → Server1/2 |
+| `foreman.zootopia.test.internal:8140` | Agent Catalog 통신 | 기존 NLB Compiler TG: Server1 → Server1/2 |
+| `foreman.zootopia.test.internal:28140` | CA 인증서 발급·갱신·폐기 | CA TG의 활성 Server1 → 검증 후 CA2 또는 전용 CA 서버 |
 
 실제 호스트 FQDN과 DNS·인증서 SAN을 일치시킨다. 처음부터 논리 접속 이름을 사용하면
 운영의 LB/CA endpoint를 구성할 때 물리 서버 이름과 분리할 수 있다.

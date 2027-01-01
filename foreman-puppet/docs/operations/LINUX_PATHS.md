@@ -99,3 +99,10 @@ sudo -u postgres psql -Atc 'SHOW data_directory;'
 
 인수인계에는 실제 경로·전체 RPM 버전·서비스 계정·권한·SELinux 정책·배포 commit·백업 위치·갱신/복구 담당을 남긴다.
 [NLB/포트](../installation/NLB_CONFIGURATION.md), [설치 상세](../../bootstrap/REFERENCE.md#작업-폴더와-인증서-경로), [장애 대응](FAILURE_RUNBOOK.md)을 함께 확인한다.
+
+## CA 상태의 EFS 배치 계획
+
+현재 bootstrap은 로컬 CA 경로를 사용한다. EFS Regional 도입은 미구현이며 실제 cadir 기본 경로 `/etc/puppetlabs/puppetserver/ca`에 기존 전체 상태를 보존하는 마운트 구성을 검증한다.
+예상 filesystem/access point가 없으면 CA 기동/초기화를 막고 빈 로컬 경로로 대체하지 않는다. 권한·SELinux·서비스 시작 순서와 EFS 외부 백업을 함께 검증한다.
+`/etc/puppetlabs/puppet/ssl`은 각 서버 고유 인증서·개인키 경로이므로 통째로 공유하지 않는다. JSON의 directory_reference를 바꾸는 것만으로 마운트·서비스 설정이 적용되지 않는다.
+현재 CA는 관리 서버 공동 배치이며 추후 전용 서버로 분리한다. 상태 승계·역할 변경·TG 전환의 기준은 [장애 대응](FAILURE_RUNBOOK.md)이다.

@@ -49,8 +49,9 @@ DEPLOY_ENV=dev
 TEAM=null
 DR_SITE=primary
 PUPPET_ENV=development
-PUPPET_SERVER=puppet.example.internal
-PUPPET_CA_SERVER=puppet-ca.example.internal
+PUPPET_SERVER=foreman.zootopia.test.internal
+PUPPET_CA_SERVER=foreman.zootopia.test.internal
+PUPPET_CA_PORT=28140
 CERTNAME=aws-dev-node-001.example.internal
 ```
 
@@ -62,7 +63,7 @@ Foreman 호스트에 배정하도록 구현한다. 변수 선언만으로 배정
 `DR_SITE`도 Foreman 파라미터로 primary/secondary 또는 미설정이다. Role을 자동 선택하지 않는다.
 
 `PUPPET_ENV`는 별도 Fact로 추가하지 않는다. Foreman 호스트 분류와 Agent 설정에 사용하는
-코드 환경 입력값이다. `PUPPET_CA_SERVER`는 CA를 Compiler에서 분리하기 위한 접속값이다.
+코드 환경 입력값이다. `PUPPET_CA_SERVER`는 공통 서비스 DNS이며 `PUPPET_CA_PORT=28140`으로 일반 Compiler8140과 분리한다.
 신뢰할 수 있는 IaC/등록 서비스가 환경 매핑을 결정하고 잘못된 조합은 등록 전에 거부한다.
 나중에 노드가 보낸 Fact를 읽어 Foreman의 Puppet Environment를 자동 변경하지 않는다.
 
@@ -71,8 +72,9 @@ Foreman 호스트에 배정하도록 구현한다. 변수 선언만으로 배정
 
 ```ini
 [main]
-server = puppet.example.internal
-ca_server = puppet-ca.example.internal
+server = foreman.zootopia.test.internal
+ca_server = foreman.zootopia.test.internal
+ca_port = 28140
 certname = aws-dev-node-001.example.internal
 
 [agent]
@@ -81,7 +83,7 @@ environment = development
 
 Foreman ENC가 반환하는 코드 환경과 Agent 설정을 일치시킨다.
 관리 대상 Role이 포함하는 공통 Profile은 `development/dev`, `production/prd`만 허용한다.
-Foreman·Puppet 논리 DNS는 LB의 해당 target group을 사용하고 CA는 별도 endpoint로 분리한다.
+Foreman·Puppet·CA는 공통 DNS를 사용하고 CA는 NLB28140과 전용 TG로 분리한다. 추후 전용 CA 서버 이전도 같은 CA/endpoint를 유지하는 한 Agent 설정 변경 없이 진행한다.
 사내 인증서의 SAN에 실제 사용하는 접속 이름을 포함하고 개발/운영 endpoint는 구분한다.
 이 검증은 잘못된 배정을 차단하기 위한 것이며 노드가 보낸 Fact를 인증 근거로 삼지 않는다.
 

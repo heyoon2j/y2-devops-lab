@@ -14,8 +14,8 @@
   },
   "package_versions": {
     "foreman": null,
-    "foreman-installer": null,
-    "foreman-proxy": null,
+    "foreman-installer": "5.0.1-1.el9",
+    "foreman-proxy": "5.0.1-1.el9",
     "openvox-agent": null,
     "openvox-server": null,
     "rubygem-foreman_puppet": null,

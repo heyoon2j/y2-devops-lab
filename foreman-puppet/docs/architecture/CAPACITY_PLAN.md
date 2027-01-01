@@ -52,6 +52,9 @@ Foreman·Compiler·Smart Proxy·DB를 같은 EC2에 두고 소수 Agent를 검�
 Foreman API·DB가 병목이면 Compiler만 늘리지 않고 해당 계층과 사양을 조정한다.
 부족할 경우 수동 증설 또는 Compiler 전용 서버 분리를 검토하며 ASG는 고도화 전까지 도입하지 않는다.
 
+CA는 현재 관리 서버 공동 배치·단일 Active를 유지한다. EFS Regional 상태 공유와 CA2 활성화/검증/TG 전환은 별도로 리허설하며, 전용 CA 서버는 추후 분리한다.
+CA2의 puppetserver 재시작 동안 Compiler 처리량도 줄어들므로 이 중단 구간을 N-1 시험과 구분해 측정한다. [장애 대응](../operations/FAILURE_RUNBOOK.md)을 따른다.
+
 ## 운영 약 250대의 용량 기준
 
 개발과 같은 고정 2대 + LB + 공용 HA DB 운영 방식을 사용한다.

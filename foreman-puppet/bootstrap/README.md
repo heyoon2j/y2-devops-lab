@@ -127,6 +127,8 @@ installer 내부 추가 설치에는 bootstrap의 DNF 인자가 전달되지 않
 
 ## 5. 입력 작성
 
+속성 전체 설명은 [server.json 속성](REFERENCE.md#serverjson-속성-설명)과 [agent.json 속성·설치](REFERENCE.md#agent-설치인증서-등록)를 참고한다.
+
 ```sh
 chmod 600 bootstrap/config/server.json
 ```
@@ -238,3 +240,9 @@ installer 재실행 뒤에도 JAVA_BIN이 유지되는지 확인한다. 현재 �
 - 코드 배포 commit·전체 패키지/Java 빌드·설정·DB/CA 백업과 복구 기준 기록
 
 이후에는 [운영·관리 안내](../docs/operations/README.md)를 따른다.
+
+## CA 설치 범위와 후속 구성
+
+현재 bootstrap은 관리 Server1에 공동 배치하는 최초 내장 CA 구성을 대상으로 한다. EFS 마운트·CA2 비활성 Standby·전환 스크립트·전용 CA 서버 설치를 자동 수행하지 않는다.
+Server1용 ca-init/configure를 CA2 승격에 그대로 재실행하지 않는다. 기존 CA 승계 시 새 CA를 생성하지 않으며 서버별 certname/개인키도 고유하게 유지한다.
+전용 CA는 추후 분리한다. EFS 검증·fencing·SSH 활성화/직접 검증·CA TG 변경과 SSM 없는 자동화 계획은 [장애 대응](../docs/operations/FAILURE_RUNBOOK.md)을 따른다.
