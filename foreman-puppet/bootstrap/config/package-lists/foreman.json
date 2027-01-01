@@ -1,0 +1,7 @@
+[
+  "foreman",
+  "foreman-installer",
+  "foreman-proxy",
+  "rubygem-foreman_puppet",
+  "postgresql-server"
+]
