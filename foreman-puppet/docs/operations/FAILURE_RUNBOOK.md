@@ -10,7 +10,7 @@
 
 - 지금은 Server1에 Foreman·Compiler·CA를 공동 배치한다. Server2 도입 후에는 CA1만 활성, CA2는 비활성 Standby로 둔다. 전용 CA 서버는 추후 분리한다.
 - EFS Regional에 전체 CA 상태를 두는 구성을 검증 대상으로 삼는다. **아직 EFS 마운트·Standby·전환 스크립트는 구현하지 않았다.** 초기 단일 서버 단계는 서버 밖 백업과 복원 시험부터 준비한다.
-- EFS는 CA 다중 쓰기를 조정하거나 백업을 대신하지 않는다. 공유 대상은 실제 cadir이며 서버별 ssldir·개인키는 각 노드에 유지한다.
+- EFS는 CA 다중 쓰기를 조정하거나 백업을 대신하지 않는다. 공유 대상은 실제 cadir와 승인한 관리 서버 공통 leaf 자료다. 전체 ssldir의 동시 쓰기는 별도로 피하고 자료별 접근·소유권을 검증한다.
 
 | 순서 | 운영자 작업 위치 | 수행할 작업 |
 | --- | --- | --- |
@@ -122,8 +122,7 @@ CA 전용 TG 대상만 바꾸며 Agent의 server/ca_server/ca_port=28140 설정�
 | 허용 복구 시간(RTO)·상태 손실(RPO) | 미정. 일일 백업을 RPO=0으로 보지 않음 |
 | 승인된 검증 노드·새 certname·시험 폐기 대상 | 미정 |
 
-서버 2는 자신의 고유 certname·개인키·서버 인증서를 가진다. 같은 CA를 신뢰하고 서버 인증서에는
-공통 Puppet 도메인과 승계 후 사용할 CA 도메인의 SAN이 필요하다. Foreman/Proxy의 허용 목록도 확인한다.
+두 관리 서버는 같은 leaf certname·인증서·개인키를 사용한다. 같은 CA를 신뢰하며 공유 인증서 SAN에는 공통 서비스 이름과 두 실제 호스트 FQDN이 필요하다. Foreman/Proxy의 허용 목록도 확인한다.
 서버 2가 원래 Compiler로 동작할 때 CA 기능은 비활성이다. EFS 설계를 도입하면 CA 승계 대상만 제한된 권한으로 CA 저장소에 접근하며, 일반 Compiler 전체에 CA 개인키를 배포하지 않는다.
 복원 권한은 장애 복구 담당 경로로 제한한다.
 
@@ -190,7 +189,7 @@ EFS가 정상이고 기존 CA 상태의 일관성·지문·권한을 확인했�
 2. 복원 중 Agent/설정 자동화가 CA를 초기화하거나 이전 설정을 되돌리지 못하도록 중지한다.
 3. 정상 EFS를 승계할 때는 예상 filesystem/access point가 실제 cadir에 마운트됐는지 확인한다.
    백업 복구 경로일 때만 일관된 cadir 전체를 복원한다. 설치 버전에 맞는 소유권·권한·설정 경로를 확인한다.
-   CA 상태가 아닌 서버 1의 ssldir 전체를 서버 2에 덮어쓰지 않는다. 서버 2의 고유 신원은 유지한다.
+   CA 상태가 아닌 서버 1의 ssldir 전체를 서버 2에 덮어쓰지 않는다. 서버 2의 실제 호스트 이름과 공유 leaf 신원을 구분한다.
 4. 기존 CA 지문·키 일치·일련번호/발급 목록·최신 CRL·CRL 만료와 Server TLS의 CA 신뢰를 검증한다.
 5. 검증한 설정 절차로 서버 2의 CA 기능을 활성화한다. **새 CA setup/키 생성은 실행하지 않는다.**
    Server1용 ca-init를 장애 복구에 사용하지 않는다. 최초 Server1용 configure도 검토 없이 재실행하지 않는다.
@@ -326,7 +325,7 @@ CA 전환은 Foreman·로컬 DB 복구를 자동으로 수행하지 않는다. �
 ### 구현 전에 준비할 입력·접근
 
 - AWS 리전, CA1/CA2 인스턴스 ID, CA 전용 target group ARN과 NLB28140 listener ARN
-- EFS filesystem/access point ID·실제 마운트 경로, 승인 CA 지문, 각 서버의 고유 certname와 공통 서비스 DNS SAN
+- EFS filesystem/access point ID·실제 마운트 경로, 승인 CA 지문, 관리 서버의 공유 certname·실제 두 host_fqdn과 공통 서비스 DNS SAN
 - 단일 실행 Runner의 위치·운영 책임·동시 실행 제어. CA1/CA2 장애 때도 사용할 수 있는 실행 위치
 - Runner→CA2의 제한된 운영망 SSH 경로·승인 host key·허용 명령에 대한 sudo 권한. SSH host key·접속 계정·sudo 범위를 실제 노드에서 검증
 - Runner→AWS EC2/ELB API 경로와 해당 인스턴스 중지·상태 조회·해당 CA TG 관리에 한정한 IAM 권한. 장기 키를 코드에 넣지 않음

@@ -9,7 +9,7 @@ usage() {
   if [[ $action == agent-* ]]; then
     echo "Usage: $action --config bootstrap/config/agent/PLATFORM.json [--apply] (default: read-only plan; explicit Agent input required)"
   else
-    echo "Usage: $action [--config INPUT.json] [--apply] (default: read-only plan, bootstrap/config/server/server.json)"
+    echo "Usage: $action [--config INPUT.json] [--apply] (default: read-only plan, bootstrap/config/server/server_active.json)"
   fi
 }
 input=; apply=false
@@ -26,7 +26,7 @@ if [[ -z $input ]]; then
     echo 'Select an Agent platform with --config bootstrap/config/agent/PLATFORM.json' >&2
     exit 2
   fi
-  input=$root/config/server/server.json
+  input=$root/config/server/server_active.json
 fi
 [[ -n $input && -f $input ]] || { usage >&2; exit 1; }
 case $action in

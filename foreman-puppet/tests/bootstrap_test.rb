@@ -37,6 +37,74 @@ def shell_plan(action, cfg)
   end
 end
 
+# One shared server input resolves local identity without mutating the input or LB names.
+patterned = fixture.merge('host_fqdn' => '{host_name}.host.internal', 'puppet_certname' => '{host_name}.host.internal')
+%w[server1 server2].each do |name|
+  resolved = Bootstrap::Plan.new(patterned, 'openvox-config', host_name: name).build
+  check(resolved.errors.empty?, "Host pattern resolution failed: #{resolved.errors}")
+  expected = name + '.host.internal'
+  check(resolved.cfg.values_at('host_fqdn', 'puppet_certname') == [expected, expected], 'Per-server identity did not expand')
+  answers = resolved.operations.first.fetch(:answers_overlay)
+  check(answers['puppet'].values_at('server_certname', 'client_certname') == [expected, expected], 'Certificate identity did not expand')
+  check(answers['foreman']['serveraliases'].include?(expected), 'Resolved host alias missing')
+  check(resolved.cfg['puppet_fqdn'] == patterned['puppet_fqdn'], 'Shared LB name changed')
+end
+check(patterned['host_fqdn'] == '{host_name}.host.internal', 'Shared input was mutated')
+%w[server.example.internal -bad bad- UPPER].push('', "server1\n", 'bad;id', 'a' * 64).each do |name|
+  invalid = Bootstrap::Plan.new(patterned, 'openvox-config', host_name: name).build
+  check(!invalid.errors.empty?, "Invalid short hostname accepted: #{name.inspect}")
+end
+static = Bootstrap::Plan.new(fixture, 'openvox-config', host_name: 'bad;id').build
+check(static.errors.empty?, 'Static FQDN unnecessarily depends on hostname expansion')
+unknown = Bootstrap::Plan.new(patterned.merge('host_fqdn' => '{other}.host.internal'), 'openvox-config', host_name: 'server1').build
+check(!unknown.errors.empty?, 'Unknown placeholder accepted')
+# The normal path obtains hostname through the bounded command runner.
+singleton = class << Bootstrap; self; end
+original_run = Bootstrap.method(:run)
+calls = []
+singleton.send(:define_method, :run) do |argv, **options|
+  calls << [argv, options]
+  "server1\n"
+end
+begin
+  automatic = Bootstrap::Plan.new(patterned, 'openvox-config').build
+  check(automatic.errors.empty? && automatic.cfg['host_fqdn'] == 'server1.host.internal', 'Local hostname was not used')
+  check(calls == [[['hostname', '-s'], { seconds: 10 }]], 'Hostname lookup is unbounded or uses a shell')
+ensure
+  singleton.send(:define_method, :run, original_run)
+end
+
+# ca_mode selects the supported PKI model; ca_enabled selects the CA role independently.
+active_cfg = fixture.merge('ca_enabled' => true, 'puppet_certname' => 'shared.dev.internal',
+                           'server_certificate_sans' => ['server1.host.internal', 'server2.host.internal'])
+active_plan = Bootstrap::Plan.new(active_cfg, 'openvox-config').build
+check(active_plan.errors.empty?, "Shared certificate identity rejected: #{active_plan.errors}")
+check(active_plan.operations.first[:answers_overlay]['puppet']['server_ca'] == true, 'Active CA disabled')
+check(active_plan.operations.first[:answers_overlay]['puppet']['dns_alt_names'].include?('server2.host.internal'), 'Installer lost the peer SAN')
+shared_init = Bootstrap::Plan.new(active_cfg, 'ca-init').build
+check(shared_init.errors.empty?, 'Active shared certificate init rejected')
+check(shared_init.operations.first[:argv].last.split(',').include?('server2.host.internal'), 'Shared peer SAN missing from CA setup')
+standby_cfg = active_cfg.merge('ca_enabled' => false)
+standby_plan = Bootstrap::Plan.new(standby_cfg, 'openvox-config').build
+check(standby_plan.errors.empty?, "Standby plan rejected: #{standby_plan.errors}")
+check(standby_plan.operations.first[:answers_overlay]['puppet']['server_ca'] == false, 'Standby would enable the CA')
+check(standby_plan.operations.first[:answers_overlay]['puppet']['server'] == true, 'Standby compiler disabled')
+check(standby_plan.operations.first[:apply_supported] == false, 'Standby apply presented as supported')
+standby_init = Bootstrap::Plan.new(standby_cfg, 'ca-init').build
+check(!standby_init.errors.empty? && standby_init.operations.empty?, 'Standby CA initialization was allowed')
+begin
+  Bootstrap.apply(standby_plan)
+  raise 'Standby was applied before RDS/EFS and CA disablement implementation'
+rescue RuntimeError => error
+  check(error.message.start_with?('Standby --apply is not implemented'), 'Standby apply did not stop before mutation')
+end
+[nil, 'false', 'true', 0, 1].each do |invalid|
+  invalid_role = Bootstrap::Plan.new(active_cfg.merge('ca_enabled' => invalid), 'openvox-config').build
+  check(!invalid_role.errors.empty?, 'Non-Boolean CA role accepted')
+end
+bad_sans = Bootstrap::Plan.new(active_cfg.merge('server_certificate_sans' => ['bad;id']), 'ca-init').build
+check(!bad_sans.errors.empty?, 'Invalid shared SAN accepted')
+
 # Every public wrapper remains read-only unless --apply is supplied.
 wrappers = Dir.glob(File.join(ROOT, '{server,agent}', '*.sh')).sort
 check(wrappers.size == 7, 'Missing stage wrapper')
@@ -90,13 +158,13 @@ Dir.mktmpdir('repo-test-', File.join(ROOT, 'packages')) do |dir|
     key = name == 'rubygem-foreman_puppet' ? 'foreman-puppet-plugin' : name
     cfg['package_versions'][name] = baseline.fetch(key, '16.0') + '-1.el9'
   end
-  # Copy only executable sources to exercise default config/server/server.json from another cwd.
+  # Copy only executable sources to exercise default config/server/server_active.json from another cwd.
   Dir.mktmpdir do |isolated|
     %w[server lib config].each { |name| FileUtils.cp_r(File.join(ROOT, name), isolated) }
     FileUtils.mkdir_p(File.join(isolated, 'config'))
     copy = Marshal.load(Marshal.dump(cfg))
     copy['repositories']['local_path'] = repo
-    File.write(File.join(isolated, 'config/server/server.json'), JSON.generate(copy))
+    File.write(File.join(isolated, 'config/server/server_active.json'), JSON.generate(copy))
     %w[foreman-install openvox-install].each do |name|
       out, err, status = Open3.capture3('bash', File.join(isolated, "server/#{name}.sh"), chdir: '/')
       check(status.success?, "Default management input failed: #{err}")
@@ -105,10 +173,10 @@ Dir.mktmpdir('repo-test-', File.join(ROOT, 'packages')) do |dir|
       args = result['operations'][0]['repository_args']
       check(args.include?("--setopt=foreman-import.baseurl=file://#{repo}") && args.include?('--disablerepo=*'), 'Local product repository not enforced')
       bad = Marshal.load(Marshal.dump(copy)); bad['repositories']['mode'] = 'managed'
-      File.write(File.join(isolated, 'config/server/server.json'), JSON.generate(bad))
+      File.write(File.join(isolated, 'config/server/server_active.json'), JSON.generate(bad))
       out, = Open3.capture3('bash', File.join(isolated, "server/#{name}.sh"))
       check(!JSON.parse(out)['unresolved'].empty?, 'Management installer accepted external repository mode')
-      File.write(File.join(isolated, 'config/server/server.json'), JSON.generate(copy))
+      File.write(File.join(isolated, 'config/server/server_active.json'), JSON.generate(copy))
     end
   end
   File.delete(File.join(repo, 'repodata/repomd.xml'))

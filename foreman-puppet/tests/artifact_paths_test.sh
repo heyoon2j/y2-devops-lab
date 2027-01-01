@@ -10,7 +10,7 @@ cp "$project"/bootstrap/lib/*.sh "$root/lib/"
 cp "$project"/bootstrap/agent/{install,config}.sh "$root/agent/"
 cp "$project"/bootstrap/server/{repo,openvox-install,foreman-install}.sh "$root/server/"
 cp "$project"/bootstrap/config/versions.json "$root/config/"
-cp "$project"/bootstrap/config/server/server.json "$root/config/server/"
+cp "$project"/bootstrap/config/server/server_{active,standby}.json "$root/config/server/"
 cp "$project"/bootstrap/config/server/package-lists/*.json "$root/config/server/package-lists/"
 printf 'plan fixture only; never a public key\n' > "$root/config/keys/foreman.pub"
 cp "$root/config/keys/foreman.pub" "$root/config/keys/openvox.pub"
@@ -86,7 +86,7 @@ bash "$root/server/repo.sh" > "$tmp/repo-plan.json"; blocked "$tmp/repo-plan.jso
 rm "$root/config/keys/foreman.fingerprint"; cp "$tmp/approved-fingerprint" "$root/config/keys/foreman.fingerprint"
 # An explicitly configured legacy .asc filename remains supported.
 cp "$root/config/keys/foreman.pub" "$root/config/keys/foreman.asc"
-jq '.repository_key_files={foreman:"config/keys/foreman.asc"}' "$root/config/server/server.json" > "$tmp/legacy-server.json"
+jq '.repository_key_files={foreman:"config/keys/foreman.asc"}' "$root/config/server/server_active.json" > "$tmp/legacy-server.json"
 bash "$root/server/repo.sh" --config "$tmp/legacy-server.json" > "$tmp/repo-plan.json"; ready "$tmp/repo-plan.json"
 jq -e --arg path "$root/config/keys/foreman.asc" '.operations[0].path == $path' "$tmp/repo-plan.json" >/dev/null
 # RPM Agent must have approved key/fingerprint files even though the bundle manifest matches.
@@ -98,4 +98,8 @@ bash "$root/agent/install.sh" --config "$tmp/rpm.json" > "$tmp/rpm-plan.json"; b
 cp "$tmp/approved-openvox" "$root/config/keys/openvox.fingerprint"
 rm "$root/config/keys/openvox.pub"
 bash "$root/agent/install.sh" --config "$tmp/rpm.json" > "$tmp/rpm-plan.json"; blocked "$tmp/rpm-plan.json"
+
+# The role-specific input may also prepare packages without implicitly selecting Active.
+bash "$root/server/openvox-install.sh" --config "$root/config/server/server_standby.json" > "$tmp/standby-packages.json"
+ready "$tmp/standby-packages.json"
 printf 'PASS: %s platform plans; integrity approvals, missing/symlink records, fixed paths, RPM key requirements and legacy inputs. No apply performed.\n' "$count"

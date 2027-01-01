@@ -12,26 +12,28 @@ Bash·jq 등 초기 도구는 이미지/승인 OS 패키지로 먼저 준비한�
 
 ## 입력 준비
 
-config/server/server.json과 config/agent/<플랫폼>.json이 직접 편집하는 입력 원본이다. 별도 .tmpl 파일 없이 실행기가 JSON 값과 기본 운영 정책으로 native answers와 puppet.conf를 생성한다.
+config/server/server_active.json과 config/agent/<플랫폼>.json이 직접 편집하는 입력 원본이다. 별도 .tmpl 파일 없이 실행기가 JSON 값과 기본 운영 정책으로 native answers와 puppet.conf를 생성한다.
 JSON에 비밀번호·PAT·개인키 내용을 넣지 않는다. 환경별 수정 입력은 별도 보관하고 pull 전에 백업한다.
 config/server/package-lists는 설치할 패키지 이름이며, packages는 다운로드한 실제 파일이다. 상대 파일 경로는 bootstrap 기준이다.
 
 ## server.json 속성 설명
 
-실제 입력은 [config/server/server.json](config/server/server.json)이다. 이미 합의한 DNS·포트·최초 CA 모드는 채워져 있다. null인 버전은 실제 반입 파일로 확인한다. 패키지 서명 키의 승인 지문은 별도 config/keys 기록에서 읽는다.
+실제 입력은 [Active](config/server/server_active.json) 또는 [Standby](config/server/server_standby.json)를 선택한다. 기본은 Active다. 이미 합의한 DNS·포트·최초 CA 모드는 채워져 있다. null인 버전은 실제 반입 파일로 확인한다. 패키지 서명 키의 승인 지문은 별도 config/keys 기록에서 읽는다.
 
 표의 `<…>`는 설명용 자리표시자이며 그대로 입력하면 안 된다. 예시 버전도 실제 반입 패키지와 대조한다. 아직 확인하지 않은 노드 CA 지문·버전은 JSON의 null을 유지한다. 패키지 서명 지문·번들 해시는 아래 별도 승인 기록에서 관리한다.
 
 | 속성 | 의미·현재 기준 | 예시 |
 | --- | --- | --- |
 | os.id / os.version / os.architecture | 관리 서버 OS·주 버전·CPU. 현재 rocky / 9 / x86_64 | `"rocky"` / `"9"` / `"x86_64"` |
-| host_fqdn | Server1 자체의 고유 DNS. 현재 server1.test.internal | `"server1.test.internal"` |
-| puppet_certname | Server1의 OpenVox 인증서 신원. 최초 구성은 host_fqdn과 동일. NLB ACM 인증서 이름을 지정하는 항목이 아님 | `"server1.test.internal"` |
+| host_fqdn | 로컬 짧은 hostname으로 생성할 서버 고유 DNS. 정적 FQDN도 지원 | `"{host_name}.host.internal"` |
+| puppet_certname | 두 관리 서버가 공유할 leaf 인증서 신원. host_fqdn과 달라도 됨 | `"foreman.zootopia.test.internal"` |
 | foreman_fqdn | 웹/API 접속 이름. 현재 foreman.zootopia.test.internal, NLB443 | `"foreman.zootopia.test.internal"` |
 | foreman_service_fqdn | ENC·Facts·Report·Proxy 내부 연동 이름. 같은 공통 DNS의 NLB7443 사용 | `"foreman.zootopia.test.internal"` |
 | puppet_fqdn | Agent의 일반 Catalog 통신 이름. 같은 공통 DNS의 NLB8140 사용 | `"foreman.zootopia.test.internal"` |
 | ca_fqdn / ca_port | 인증서 발급·갱신 경로. 같은 공통 DNS / 28140. NLB 뒤 CA는8140 | `"foreman.zootopia.test.internal"` / `28140` |
-| ca_mode | 최초 Server1의 내장 CA 배치 모드. internal_primary 유지. CA2 승격 스위치로 사용하지 않음 | `"internal_primary"` |
+| ca_mode | 내장 CA 방식의 기존 선택값. 현재 internal_primary만 지원하며 활성 여부는 ca_enabled로 결정 | `"internal_primary"` |
+| ca_enabled | CA 역할을 지정하는 Boolean. Active true / Standby false | `true` 또는 `false` |
+| server_certificate_sans | 공유 leaf에 포함할 실제 두 서버의 추가 DNS SAN 목록. 와일드카드는 지원하지 않음. 공통 서비스 이름과 로컬 host_fqdn은 자동 포함 | `["server1.host.internal", "server2.host.internal"]` |
 | package_versions | foreman·foreman-installer·foreman-proxy·openvox-agent·openvox-server·rubygem-foreman_puppet·postgresql-server의 정확한 VERSION-RELEASE. 축약 제품 버전만 넣지 않음 | `"foreman-installer": "5.0.1-1.el9"` — 받은 RPM과 대조 |
 | repositories.mode | existing 유지. 외부 제품 repo 등록 대신 반입 저장소를 사용 | `"existing"` |
 | repositories.enabled_ids | 설치 시 허용할 저장소 ID 목록. foreman-import와 필요한 승인 OS/DB repo ID를 실제 서버에서 확인 | `["foreman-import", "<승인 OS 저장소 ID>", "<승인 DB 저장소 ID>"]` |
@@ -42,6 +44,21 @@ config/server/package-lists는 설치할 패키지 이름이며, packages는 다
 
 키·경로 목록의 세부 의미는 [리눅스 경로](../docs/operations/LINUX_PATHS.md), 통신과 인증서 용도는 [구간별 TLS](../docs/architecture/ACM_AND_BACKEND_TLS.md)를 따른다.
 Java 버전은 현재 package_versions 입력 대상이 아니며 [설치 시작 안내](README.md)의 별도 RPM 설치·실행 경로 검증 단계를 따른다.
+
+### 서버별 FQDN을 공통 JSON에서 생성
+
+```json
+"host_fqdn": "{host_name}.host.internal",
+"puppet_certname": "foreman.zootopia.test.internal"
+```
+
+관리 서버의 CA·설정 계획을 만들 때 host_fqdn의 {host_name}에 로컬 hostname -s를 넣는다. server1/server2에서 서로 다른 호스트 FQDN을 생성하되 공유 puppet_certname은 공통 DNS로 유지한다.
+JSON 원본은 변경하지 않는다. 기존 private 입력에 puppet_certname 패턴이 있으면 호환을 위해 치환하지만, 새 두 파일의 puppet_certname은 공유 신원이다. 공통 NLB FQDN과 Agent certname을 자동 변경하지 않는다.
+하나의 소문자 DNS label만 허용하고 FQDN·공백·개행·셸 표현식은 거부한다. 임의 JSON 문자열을 셸 코드로 실행하거나 환경변수 전체를 치환하지 않는다. 기존 정적 FQDN도 계속 지원한다.
+설정 적용 전 hostname -f가 생성된 FQDN과 일치해야 하며 실제 DNS/hosts와 인증서 SAN도 준비해야 한다. 스크립트가 OS hostname이나 DNS를 변경하지 않는다.
+계획을 노트북/Runner에서 실행하면 그 실행 호스트의 이름을 사용하므로 실제 대상 서버에서 계획을 확인한다. 기존 인증서가 있는 서버의 hostname 변경은 자동 신원 이전이 아니다.
+
+**Standby는 후속 HA 준비용이다.** ca_enabled=false인 설정 계획은 server_ca=false를 생성하고 ca-init를 거부한다. 전체 configure --apply는 아직 RDS·EFS·CA 서비스 전환 구현/검증 전이라 차단한다. 패키지 준비와 설정 계획을 실제 HA 설치 완료로 보지 않는다.
 
 ### 반입 RPM에서 버전 확인
 
@@ -203,7 +220,7 @@ user-data/register-call.sh는 호출 방식이다. 설치와 API 등록·Agent �
 
 ## Rocky 9 x86_64와 반입 RPM 저장소
 
-관리 서버 RPM·GPG 키·정확한 버전은 설치 시작 안내의 표와 config/server/server.json으로 관리한다.
+관리 서버 RPM·GPG 키·정확한 버전은 설치 시작 안내의 표와 config/server/server_active.json으로 관리한다.
 PostgreSQL16 AppStream/module 충돌은 사전에 검토한다. installer가 볼 활성 repo도 승인된 내부/반입 저장소로 제한한다.
 외부 제품 repo 템플릿과 managed mode는 제거했다. 받은 release RPM을 등록해 외부 다운로드로 전환하지 않는다.
 
@@ -283,5 +300,18 @@ RPM 서명 공개키는 서비스 TLS와 다른 용도이며 반입 RPM도 서�
 ## CA 설치 범위와 후속 구성
 
 현재 bootstrap은 관리 Server1에 공동 배치하는 최초 내장 CA 구성을 대상으로 한다. EFS 마운트·CA2 비활성 Standby·전환 스크립트·전용 CA 서버 설치를 자동 수행하지 않는다.
-Server1용 ca-init/configure를 CA2 승격에 그대로 재실행하지 않는다. 기존 CA 승계 시 새 CA를 생성하지 않으며 서버별 certname/개인키도 고유하게 유지한다.
+Server1용 ca-init/configure를 CA2 승격에 그대로 재실행하지 않는다. 기존 CA 승계 시 새 CA를 생성하지 않는다. 관리 서버는 공유 leaf 신원·개인키를 사용하며 각 host_fqdn과 Agent 노드 신원은 구분한다.
 전용 CA는 추후 분리한다. EFS 검증·fencing·SSH 활성화/직접 검증·CA TG 변경과 SSM 없는 자동화 계획은 [장애 대응](../docs/operations/FAILURE_RUNBOOK.md)을 따른다.
+
+## Active·Standby 설정 선택
+
+```sh
+# 최초 Active: 기본 입력과 동일, 계획 확인
+bash bootstrap/server/configure.sh --config bootstrap/config/server/server_active.json
+# 후속 Standby: CA 비활성 설정 계획만 확인
+bash bootstrap/server/configure.sh --config bootstrap/config/server/server_standby.json
+```
+
+두 파일의 차이는 ca_enabled 하나다. ca_mode는 내장 CA 방식을 고르고 ca_enabled는 활성 여부를 고른다. server_ca만 false로 만들었다고 RDS·EFS·단일 CA 전환이 완료되지 않는다. Standby 전체 apply는 현재 명시적으로 차단한다.
+
+OpenVox 9.2.0 내장 CA의 SAN 와일드카드 제한은 [공식 검증 코드](https://github.com/OpenVoxProject/openvox-server/blob/9.2.0/src/clj/puppetlabs/puppetserver/certificate_authority.clj#L1162)를 따른다. 상위 도메인을 SAN에 넣는 것만으로 하위 호스트가 포함되지 않는다.

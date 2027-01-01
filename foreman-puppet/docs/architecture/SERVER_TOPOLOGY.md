@@ -80,7 +80,7 @@ NLB의 Foreman target group과 Compiler target group에 각각 해당하는 두 
 - 같은 Foreman/플러그인 버전과 DB 연결 정보
 - 같은 Foreman 암호화 키·세션 서명 비밀값과 관련 서비스 설정
 - 같은 Puppet 코드·모듈·Hiera commit 및 ENC/Facts/Report 연동
-- 노드별 고유 인증서·개인키와 실제 LB 접속 이름의 SAN
+- 관리 서버 공유 leaf 인증서·개인키와 공통 LB/두 실제 호스트의 SAN. 대상 Agent 신원은 노드별 고유
 - 사용하는 작업 실행/캐시 기능에 맞춘 공유 상태 또는 다중 인스턴스 동작 검증
 
 DB를 외부화해도 애플리케이션의 모든 상태가 자동 공유되는 것은 아니다.

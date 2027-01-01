@@ -13,7 +13,7 @@ host:
   version: "9"
   architecture: x86_64
   platform_validation: pending_rpm_support_and_installer_port
-  fqdn: server1.test.internal
+  fqdn: server1.host.internal
   private_ip: null
   proposed_vcpu: 8
   proposed_memory_gib: 32
@@ -121,6 +121,10 @@ pki:
   backend_certificate_source: ca_init_issued_server_leaf
   backend_required_sans: [host.fqdn, endpoints.foreman_service_fqdn]
   agent_trust: openvox_internal_ca
+  management_leaf_identity: shared_certname_certificate_and_private_key
+  management_certname: foreman.zootopia.test.internal
+  management_peer_sans: [server1.host.internal, server2.host.internal]
+  management_ca_inputs: [server_active.json, server_standby.json]
   issuance_model: internal_primary
   autosign: false
   ca_topology:

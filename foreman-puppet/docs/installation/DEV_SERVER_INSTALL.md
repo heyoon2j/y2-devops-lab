@@ -19,7 +19,7 @@
 ## 입력 파일과 사전 점검
 
 [dev.example.yaml](../architecture/dev-plan.yaml)은 계획값이며 installer가 읽는 JSON이 아니다.
-실제 입력은 [server.json](../../bootstrap/config/server/server.json)을 직접 편집한다.
+실제 입력은 [server.json](../../bootstrap/config/server/server_active.json)을 직접 편집한다.
 
 [server-preflight.sh](../../scripts/server-preflight.sh)는 읽기 전용 OS·사양·DNS·포트 점검이다.
 host/CA는 초기 Server1로, Foreman/Puppet/내부 서비스 별칭은 NLB로 연결한다. 실제 이름 5개를 전달한다.

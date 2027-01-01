@@ -39,7 +39,7 @@ Agent는 내장 CA의 TCP passthrough를 사용한다. [ACM/내부 TLS](ACM_AND_
 ```
 
 Foreman·내부 연동·Puppet·CA는 공통 DNS foreman.zootopia.test.internal을 사용하고 포트로 구분한다.
-host 이름 server1.test.internal은 Server1 사설 IP를, 공통 서비스 이름은 NLB를 가리킨다. CA는 ca_port=28140이다. 이후 운영 LB/CA endpoint에는 운영용 이름을 사용한다.
+host 이름 server1.host.internal은 Server1 사설 IP를, 공통 서비스 이름은 NLB를 가리킨다. CA는 ca_port=28140이다. 이후 운영 LB/CA endpoint에는 운영용 이름을 사용한다.
 개발·운영의 CA 키와 Agent 인증서는 별도로 관리하고, 개발 CA 개인키를 운영에 복제하지 않는다.
 사내 Root CA는 공통이어도 별도 발급 CA와 허용 정책으로 개발·운영 신원을 구분한다.
 
@@ -54,12 +54,12 @@ Agent↔OpenVox Server는 내장 CA가 발급한 노드별 인증서로 상호 �
 | --- | --- |
 | 사용자/user-data → Foreman | NLB ACM 체인 검증 + 전용 계정/PAT, backend는 HTTP 80 |
 | Puppet/Proxy → Foreman | ACM 종료 우회, NLB TCP 7443·내부 서비스 CA/인증서·허용 목록 |
-| Foreman → 각 Proxy | 해당 host_fqdn:8443 직접 HTTPS·고유 인증서 |
+| Foreman → 각 Proxy | 해당 host_fqdn:8443 직접 HTTPS·공유 leaf의 해당 호스트 SAN |
 | Proxy → Puppet 관리 API | 내장 CA 신원·Server/CA API의 별도 인가 |
 | Agent ↔ OpenVox Server/CA | 내장 CA의 노드별 인증서·체인·CRL |
 
 bootstrap은 autosign=false로 시작한다. 인증서 승인과 첫 Agent 실행을 자동으로 수행하지 않는다.
-서버/Agent 인증서·개인키는 고유하게 유지하고 사내 CA 자료와 내장 CA 자료를 서로 덮어쓰지 않는다.
+관리 서버는 공유 leaf 인증서·개인키를 사용하고 대상 Agent 신원은 노드별로 고유하게 유지한다. 사내 CA 자료와 내장 CA 자료를 서로 덮어쓰지 않는다.
 CA 만료·갱신·폐기·백업과 CRL 반영을 검증한다. 자동 갱신 활성화는 후속 검증 대상이다.
 내장 CA는 단일 Active이고 3단계 Server2 추가 시 수동 상태 복구/CA 타겟그룹 전환부터 리허설한다.
 [설치 절차](../../bootstrap/README.md), [장애 대응](../operations/FAILURE_RUNBOOK.md)을 함께 따른다.
@@ -159,8 +159,7 @@ CA 키·체인 외에도 서명 인증서, CSR, serial, inventory, CRL 등 선�
 
 - Agent의 `server`는 `puppet.example.internal` 같은 안정적인 LB 이름을 사용한다.
 - `ca_server`는 공통 서비스 DNS를 사용하고 `ca_port=28140`으로 Compiler 풀과 분리한다.
-- 각 Compiler는 자기 certname과 개인키를 유지한다. Agent가 사용하는 LB 이름을
-  각 Compiler 서버 인증서의 SAN에 포함한다.
+- 현재 두 관리 서버는 동일한 leaf certname·인증서·개인키를 사용한다. 공유 인증서 SAN에는 공통 LB 이름과 직접 호출할 두 호스트 이름을 포함한다.
 - L4 LB에서 TLS를 통과시켜 Compiler가 Agent 인증서를 직접 검증하도록 구성한다.
 - L7 TLS 종료가 필요하면 Puppet의 External SSL Termination 절차와 신뢰할 프록시의
   인증 헤더·접근 제한을 별도로 설계한다. 웹 서버 TLS 설정만으로 대체하지 않는다.
@@ -211,7 +210,7 @@ VPN/사설 연결로 접근하도록 설계한다. CSP 전체 장애까지 대�
 ## CA 저장소·전용 서버 분리의 구현 경계
 
 EFS Regional은 CA 전체 상태의 저장소 후보이며 OpenVox의 자동 CA 클러스터 기능이 아니다. 마운트·권한/SELinux·일관성·전환을 검증하기 전에는 도입 완료로 보지 않는다.
-실제 cadir만 공유하며 서버별 ssldir와 고유 개인키는 공유하지 않는다. EFS 미마운트 시 빈 경로에 CA를 생성하지 못하도록 막는다. EFS 외부의 일관된 암호화 백업도 유지한다.
+실제 cadir와 승인한 관리 서버 공통 leaf 자료를 구분해 공유한다. 전체 ssldir의 동시 쓰기는 피하고 마운트·접근 경로를 검증한다. EFS 미마운트 시 빈 경로에 CA를 생성하지 못하도록 막는다. EFS 외부의 일관된 암호화 백업도 유지한다.
 
 전용 CA로 옮길 때 같은 CA 신원·최신 상태·공통 endpoint/SAN을 유지하면 기존 Agent 인증서를 재발급할 필요가 없다.
 이전 Active를 차단하고 새 CA 직접 검증 후 CA TG만 변경하되 Proxy의 CA/Puppet API 연동도 재검증한다.

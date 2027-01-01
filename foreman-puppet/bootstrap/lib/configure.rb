@@ -113,9 +113,23 @@ module Bootstrap
 
   class Plan
     attr_reader :cfg, :action, :errors, :operations, :config_root
-    def initialize(cfg, action, config_root: CONFIG)
-      @cfg, @action, @config_root = cfg, action, config_root
+    def initialize(cfg, action, config_root: CONFIG, host_name: nil)
+      @cfg, @action, @config_root = cfg.dup, action, config_root
       @errors = []; @operations = []
+      resolve_server_identity(host_name) unless action == 'agent-config'
+    end
+    def resolve_server_identity(host_name)
+      keys = %w[host_fqdn puppet_certname].select { |key| cfg[key].is_a?(String) && cfg[key].include?('{host_name}') }
+      return if keys.empty?
+      # Use the local short hostname, never an environment variable or a shell expression.
+      name = host_name.nil? ? Bootstrap.run(['hostname', '-s'], seconds: 10).strip : host_name
+      unless name.is_a?(String) && /\A[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\z/.match?(name)
+        errors << 'Local short hostname must be one lowercase DNS label before expanding {host_name}'
+        return
+      end
+      keys.each { |key| cfg[key] = cfg[key].gsub('{host_name}', name) }
+    rescue StandardError => error
+      errors << "Cannot resolve local hostname: #{error.message}"
     end
     def get(key)
       key.split('.').reduce(cfg) { |value, name| value.is_a?(Hash) ? value[name] : nil }
@@ -131,6 +145,23 @@ module Bootstrap
       value = need(key, /\A(?=.{1,253}\z)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9-]+\z/)
       errors << "Replace example hostname: #{key}" if value.end_with?('.example.internal', '.example.com', '.invalid')
       value
+    end
+    def ca_enabled
+      return true unless cfg.key?('ca_enabled') # Existing private inputs retain their previous behavior.
+      value = get('ca_enabled')
+      unless value == true || value == false
+        errors << 'Set ca_enabled to a JSON Boolean'
+        return false
+      end
+      value
+    end
+    def server_certificate_names(v)
+      additional = get('server_certificate_sans') || []
+      unless additional.is_a?(Array) && additional.all? { |name| name.is_a?(String) && /\A(?=.{1,253}\z)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9-]+\z/.match?(name) }
+        errors << 'Set server_certificate_sans to an array of DNS names'
+        additional = []
+      end
+      [v['host_fqdn'], v['puppet_certname'], v['puppet_fqdn'], v['ca_fqdn'], v['foreman_fqdn'], v['foreman_service_fqdn'], *additional].uniq
     end
     def ca_port
       value = get('ca_port')
@@ -168,8 +199,8 @@ module Bootstrap
         'foreman::plugin::puppet' => true,
         'puppet' => {
           'client_package' => 'openvox-agent', 'server_package' => 'openvox-server', 'manage_packages' => false,
-          'server' => true, 'server_ca' => true, 'autosign' => false,
-          'dns_alt_names' => [v['puppet_fqdn'], v['ca_fqdn']], 'ca_server' => v['ca_fqdn'], 'ca_port' => v['ca_port'],
+          'server' => true, 'server_ca' => ca_enabled, 'autosign' => false,
+          'dns_alt_names' => server_certificate_names(v), 'ca_server' => v['ca_fqdn'], 'ca_port' => v['ca_port'],
           'runmode' => 'none', 'server_certname' => v['puppet_certname'], 'client_certname' => v['puppet_certname'],
           'ssldir' => SSL, 'server_ssl_dir' => SSL, 'server_ssl_key_manage' => true,
           'server_foreman' => true, 'server_foreman_facts' => true, 'server_reports' => ['foreman'],
@@ -253,8 +284,9 @@ module Bootstrap
                         automatic_execution: false }
       else
         v = values
-        errors << 'Only the first single server can enable this CA; CA identity must match host FQDN' unless v['puppet_certname'] == v['host_fqdn']
-        errors << 'Use ca_mode=internal_primary for the initial single server' unless get('ca_mode') == 'internal_primary'
+        errors << 'Use ca_mode=internal_primary for the built-in CA' unless get('ca_mode') == 'internal_primary'
+        enabled = ca_enabled
+        certificate_names = server_certificate_names(v)
         errors << 'Remove legacy installer argument lists; use JSON installation inputs' if cfg.key?('installer')
         baselines = JSON.parse(File.read(File.join(config_root, 'versions.json')))
         packages.each do |package|
@@ -264,14 +296,18 @@ module Bootstrap
           errors << "Wrong upstream pin: #{package}" if expected && pin != expected && !pin.start_with?(expected + '-')
         end
         if action == 'ca-init'
-          operations << { type: 'ca_init', argv: ['/opt/puppetlabs/bin/puppetserver', 'ca', 'setup', '--certname', v['puppet_certname'],
-                                                 '--subject-alt-names', [v['host_fqdn'], v['puppet_fqdn'], v['ca_fqdn'], v['foreman_fqdn'], v['foreman_service_fqdn']].uniq.join(',')],
-                          path: CA, existing_ca: 'verify and preserve; never regenerate' }
+          if enabled
+            operations << { type: 'ca_init', argv: ['/opt/puppetlabs/bin/puppetserver', 'ca', 'setup', '--certname', v['puppet_certname'],
+                                                   '--subject-alt-names', certificate_names.join(',')],
+                            path: CA, existing_ca: 'verify and preserve; never regenerate' }
+          else
+            errors << 'CA initialization is disabled on Standby; reuse the existing CA and shared server identity'
+          end
         else
           tls = service_tls
           v.merge!(tls)
           overlay = server_answers(v)
-          required = { 'puppet' => { 'server' => true, 'server_ca' => true, 'autosign' => false, 'manage_packages' => false,
+          required = { 'puppet' => { 'server' => true, 'server_ca' => ca_enabled, 'autosign' => false, 'manage_packages' => false,
                                      'client_package' => 'openvox-agent', 'server_package' => 'openvox-server',
                                      'ca_server' => v['ca_fqdn'], 'ca_port' => v['ca_port'],
                                      'server_foreman_url' => 'https://' + v['foreman_service_fqdn'] + ':7443' },
@@ -289,7 +325,7 @@ module Bootstrap
             errors << 'Keep credentials out of generated answers' if settings.keys.any? { |key| key.match?(/password|oauth_consumer_(key|secret)/) }
           end
           operations << { type: 'installer', path: ANSWERS, argv: ['foreman-installer', '--scenario', 'foreman'], answers_overlay: overlay,
-                          sources: ['json'], service_tls: tls, internal_tls: !cfg.key?('tls') }
+                          sources: ['json'], service_tls: tls, internal_tls: !cfg.key?('tls'), apply_supported: enabled }
         end
       end
       self
@@ -365,7 +401,7 @@ module Bootstrap
     # Native CA CLI creates Puppet-owned node keys; external service keys remain root-owned.
     puppet_uid = Etc.getpwnam('puppet').uid
     verify_pair(File.join(SSL, 'certs', name + '.pem'), File.join(SSL, 'private_keys', name + '.pem'),
-                File.join(SSL, 'certs/ca.pem'), [cfg['host_fqdn'], cfg['puppet_fqdn'], cfg['ca_fqdn'], cfg['foreman_fqdn'], cfg['foreman_service_fqdn']], owners: [0, puppet_uid])
+                File.join(SSL, 'certs/ca.pem'), [cfg['host_fqdn'], cfg['puppet_certname'], cfg['puppet_fqdn'], cfg['ca_fqdn'], cfg['foreman_fqdn'], cfg['foreman_service_fqdn'], *cfg.fetch('server_certificate_sans', [])], owners: [0, puppet_uid])
     raise 'CA trust bundle differs from active CA' unless File.binread(File.join(SSL, 'certs/ca.pem')) == File.binread(File.join(CA, 'ca_crt.pem'))
   end
 
@@ -378,6 +414,9 @@ module Bootstrap
 
   def self.apply(plan)
     raise plan.errors.join('; ') unless plan.errors.empty?
+    if plan.action != 'agent-config' && !plan.ca_enabled
+      raise 'Standby --apply is not implemented: configure shared RDS/EFS and validate CA service disablement before deployment'
+    end
     raise '--apply must run as root on the target' unless Process.euid.zero?
     FileUtils.mkdir_p('/run/lock')
     File.open('/run/lock/foreman-openvox-bootstrap.lock', 'a') do |lock|

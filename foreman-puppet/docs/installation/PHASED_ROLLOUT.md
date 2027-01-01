@@ -1,6 +1,6 @@
 # 개발·운영 공통 단계별 구축 계획
 
-> **관리 서버 현황:** 관리 서버 전환 목표는 Rocky Linux 9 x86_64다. Foreman·플러그인·Smart Proxy·OpenVox Server·PostgreSQL의 이 조합 지원 및 패키지 제공은 아직 검증하지 않았다. bootstrap·설정·사전 점검은 Rocky 9 x86_64 입력을 처리한다. 현재 설치 입력은 bootstrap/config/server/server.json의 Rocky 9 x86_64 구성이다. 실제 RPM 제공·설치는 미검증이다. Agent 지원 표와 관리 서버 설치 지원은 별개다.
+> **관리 서버 현황:** 관리 서버 전환 목표는 Rocky Linux 9 x86_64다. Foreman·플러그인·Smart Proxy·OpenVox Server·PostgreSQL의 이 조합 지원 및 패키지 제공은 아직 검증하지 않았다. bootstrap·설정·사전 점검은 Rocky 9 x86_64 입력을 처리한다. 현재 설치 입력은 bootstrap/config/server/server_active.json의 Rocky 9 x86_64 구성이다. 실제 RPM 제공·설치는 미검증이다. Agent 지원 표와 관리 서버 설치 지원은 별개다.
 
 상태: 현재 합의한 ACM/NLB·CA 공동 배치와 후속 전용 CA 분리 계획. 개발·운영을 각각 분리하고 두 환경 모두 같은 순서로 진행한다.
 실제 LB/EC2/RDS 생성·설치·DB 이전·장애 전환은 아직 수행하지 않았다.
@@ -111,7 +111,7 @@ RDS에 새 쓰기를 받기 전에는 검증 실패 시 기존 로컬 DB로 복�
 ## 3단계: Server2 추가·이중화 (CA 포함)
 
 1. 다른 AZ에 같은 검증 버전의 Server2를 설치하고 같은 환경의 RDS에 연결한다.
-2. Foreman 암호화/세션 비밀값과 코드·모듈·Hiera commit은 일치시킨다. 서버별 certname/개인키는 고유하게 유지한다.
+2. Foreman 암호화/세션 비밀값과 코드·모듈·Hiera commit은 일치시킨다. 관리 서버 leaf certname·인증서·개인키는 공유하되 각 host_fqdn과 Proxy 주소는 구분한다.
 3. DB 스키마 초기화/업그레이드는 한 곳에서만 수행한다. Smart Proxy도 고유 주소로 각각 등록한다.
 4. Server2의 TLS·ENC·Class·Catalog·CRL·Report를 확인한 뒤 기존 NLB TG에 편입한다.
 5. CA는 Server1 활성/Server2 비활성으로 공동 배치한다. EFS Regional의 CA 상태 공유는 적합성·권한·마운트 실패 동작을 검증한 뒤 도입한다.
@@ -137,7 +137,7 @@ Autoscaling도 고도화로 보류한다.
 
 전용 CA 서버는 1~3단계 구축의 선행 조건으로 추가하지 않는다. 먼저 관리 서버 공동 배치로 검증하고 추후 CA만 분리한다.
 같은 CA 신원·전체 상태·공통 DNS:28140을 유지하면서 CA TG 대상만 전용 서버:8140으로 이전한다.
-서버별 인증서/개인키는 고유하게 유지하고 Smart Proxy의 CA/Puppet API·환경/클래스 연동도 다시 검증한다.
+선택한 공유 관리 서버 leaf 신원과 SAN을 유지하고 Smart Proxy의 CA/Puppet API·환경/클래스 연동도 다시 검증한다.
 
 SSM 없이 외부 운영 서버/Runner의 SSH + EC2/ELB API로 전환을 자동화한다. 접근 가능 여부는 확인됐지만 실제 실행기·EFS·대상 ID·권한·리허설은 미확정이다.
 처음에는 운영자가 실행하고, 이후 장애 감지와 연결한다. 상세 절차와 구현 경계는 [장애 대응](../operations/FAILURE_RUNBOOK.md)을 단일 기준으로 사용한다.

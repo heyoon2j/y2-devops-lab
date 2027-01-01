@@ -10,7 +10,7 @@ RDS 이전 후 Server2를 추가할 때 접속 이름/포트를 유지한다. 1�
 | ENC·Facts·Report·Proxy→Foreman | foreman_service_fqdn:7443 | TCP 7443 → TCP 443 | backend까지 TLS 그대로 전달, 서비스 인증서 인증 |
 | Agent Catalog/파일/Report | puppet_fqdn:8140 | TCP 8140 → TCP 8140 | OpenVox 내장 CA의 노드 인증서 |
 | 인증서 발급·승인·갱신·폐기 | ca_fqdn:28140 | NLB28140 → 활성 CA:8140 | 내장 CA, 최초 지문·수동 승인 |
-| Foreman→Smart Proxy | 각 host_fqdn:8443 | 해당 Proxy 직접 | 내부 서비스 CA·고유 인증서·인가 |
+| Foreman→Smart Proxy | 각 host_fqdn:8443 | 해당 Proxy 직접 | 내부 서비스 CA·공유 leaf의 호스트 SAN·인가 |
 
 7443는 **NLB listener 포트**다. EC2에는 기존 Foreman HTTPS 443이 받으며 별도 7443 서버를 띄우지 않는다.
 웹 443은 EC2 HTTP 80, 내부 7443은 EC2 HTTPS 443으로 연결하며 두 경로의 Target Group을 분리한다.
@@ -107,6 +107,6 @@ CA 복구는 기존 CA 상태 승계·fencing·CA 타겟그룹 전환 절차를 
 ## CA 서버 배치 변경과 인증서 유지
 
 현재 CA는 관리 서버에 공동 배치하며 전용 CA 서버는 추후 분리한다. Server2 도입 후 CA는 한 대만 활성화한다.
-EFS Regional은 전체 CA 상태 저장소의 검증 대상이다. 서버별 ssldir·개인키는 공유하지 않으며 EFS 외부 백업도 유지한다.
+EFS Regional은 전체 CA 상태 저장소의 검증 대상이다. 관리 서버의 공통 leaf 자료와 CA 상태를 구분하고 전체 ssldir의 동시 쓰기는 피하며 EFS 외부 백업도 유지한다.
 같은 CA 신원·최신 상태·체인·공통 endpoint/SAN을 유지해 승계하면 기존 Agent 인증서를 재발급하거나 DNS/Agent 설정을 바꾸지 않는다.
 CA2 직접 API 검증 후 CA TG만 바꾸고 Foreman Proxy의 CA/Puppet API 연동까지 확인한다. 수동 전환·전용 서버 이전은 [장애 대응](../operations/FAILURE_RUNBOOK.md)을 따른다.

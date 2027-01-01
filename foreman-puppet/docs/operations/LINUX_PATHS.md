@@ -5,7 +5,7 @@
 
 ## JSON의 참고용 경로 목록
 
-`bootstrap/config/server/server.json`의 `directory_reference`에 서비스별 기본 경로를 모았다. 이 항목은 인수인계·구조 확인용이며 **설치 스크립트는 읽지 않는다**.
+`bootstrap/config/server/server_active.json`의 `directory_reference`에 서비스별 기본 경로를 모았다. 이 항목은 인수인계·구조 확인용이며 **설치 스크립트는 읽지 않는다**.
 값을 바꿔도 디렉터리 생성·서비스 설정·파일 이동이 실행되지 않는다. `worktree_example`은 배치 예시이고 실제 저장소 위치를 설정하는 값이 아니다.
 현재 새 입력에서 경로를 지정하는 항목은 service_tls_paths다. RPM·Agent 번들·공개키는 고정 위치에서 찾으며, 기존 repositories.local_path·repository_key_files는 호환용이다.
 특히 인증서 사본을 변경할 때는 참고 목록 대신 `service_tls_paths`를 수정한다. 참고 목록은 기본값이므로 사용자 지정/설치 결과와 다를 수 있다.
@@ -15,7 +15,7 @@
 | 구분 | 경로 예시 | 변경 방법 |
 | --- | --- | --- |
 | 저장소 작업 폴더 | /opt/foreman-puppet 또는 /data/foreman-puppet | 프로젝트 전체를 공백 없는 원하는 경로에 복사 |
-| 설치 입력 | 작업 폴더/bootstrap/config/server/server.json | 직접 편집. 다른 파일이면 실행 시 --config 지정 |
+| 설치 입력 | 작업 폴더/bootstrap/config/server/server_active.json | 직접 편집. 다른 파일이면 실행 시 --config 지정 |
 | 반입 관리 서버 RPM | 작업 폴더/bootstrap/packages/rpm | 새 입력의 기본 고정 위치. 기존 repositories.local_path는 호환용 |
 | 서비스 인증서 사본 | 아래 TLS 표 | service_tls_paths로 디렉터리 지정 |
 | RPM 프로그램·기본 설정 | /usr·/etc·/opt/puppetlabs 등 | 패키지에 정해짐. 저장소 이동이나 JSON으로 설치 prefix를 변경하지 않음 |
@@ -48,8 +48,8 @@
 | CA 전체 상태 | /etc/puppetlabs/puppetserver/ca/ | CA 서명 키·CA 인증서·CRL·일련번호·발급/폐기 기록을 일관되게 백업·복구 |
 | CA 서명용 개인키 | 위 디렉터리의 ca_key.pem | 활성 CA와 보호된 백업에만 유지. Foreman·Proxy·NLB에 배포하지 않음 |
 | 원본 노드 CA 인증서 | /etc/puppetlabs/puppet/ssl/certs/ca.pem | ca-init 결과. 내장 CA 지문 확인 |
-| 원본 서버 인증서 | /etc/puppetlabs/puppet/ssl/certs/server1.test.internal.pem | puppet_certname에 따라 파일명 결정. 서버·공통 서비스 DNS SAN 포함 |
-| 원본 서버 개인키 | /etc/puppetlabs/puppet/ssl/private_keys/server1.test.internal.pem | 원본 권한을 넓히지 않고 Puppet이 사용 |
+| 원본 서버 인증서 | /etc/puppetlabs/puppet/ssl/certs/foreman.zootopia.test.internal.pem | puppet_certname에 따라 파일명 결정. 서버·공통 서비스 DNS SAN 포함 |
+| 원본 서버 개인키 | /etc/puppetlabs/puppet/ssl/private_keys/foreman.zootopia.test.internal.pem | 원본 권한을 넓히지 않고 Puppet이 사용 |
 | Foreman CA·서버 인증서 사본 | /etc/pki/tls/certs/foreman-openvox-ca.pem, foreman-openvox.pem | 기본 root:root 0644 |
 | Foreman 서버 개인키 사본 | /etc/pki/tls/private/foreman-openvox.key | 기본 root:root 0600 |
 | Proxy CA·서버 인증서 사본 | /etc/foreman-proxy/openvox-ca.pem, openvox-cert.pem | 기본 root:foreman-proxy 0640 |
@@ -104,5 +104,5 @@ sudo -u postgres psql -Atc 'SHOW data_directory;'
 
 현재 bootstrap은 로컬 CA 경로를 사용한다. EFS Regional 도입은 미구현이며 실제 cadir 기본 경로 `/etc/puppetlabs/puppetserver/ca`에 기존 전체 상태를 보존하는 마운트 구성을 검증한다.
 예상 filesystem/access point가 없으면 CA 기동/초기화를 막고 빈 로컬 경로로 대체하지 않는다. 권한·SELinux·서비스 시작 순서와 EFS 외부 백업을 함께 검증한다.
-`/etc/puppetlabs/puppet/ssl`은 각 서버 고유 인증서·개인키 경로이므로 통째로 공유하지 않는다. JSON의 directory_reference를 바꾸는 것만으로 마운트·서비스 설정이 적용되지 않는다.
+`/etc/puppetlabs/puppet/ssl` 전체를 두 프로세스가 쓰기 공유하지 않도록 설계한다. 현재 선택은 관리 서버 leaf 인증서·개인키를 공유하는 것으로, EFS의 승인 leaf 자료를 설치기의 해당 SSL 경로에 배치하는 마운트/배포 절차는 별도 구현이다. JSON의 directory_reference를 바꾸는 것만으로 마운트·서비스 설정이 적용되지 않는다.
 현재 CA는 관리 서버 공동 배치이며 추후 전용 서버로 분리한다. 상태 승계·역할 변경·TG 전환의 기준은 [장애 대응](FAILURE_RUNBOOK.md)이다.

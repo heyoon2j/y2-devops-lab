@@ -1,7 +1,7 @@
 # 전체 디렉터리 안내
 
 이 프로젝트는 **처음 설치**, **설치 후 설정 유지**, **문서**, **검증**으로 나눈다.
-지금 설치를 위해 직접 수정하는 파일은 `bootstrap/config/server/server.json`이고, 받은 관리 서버 RPM은 `bootstrap/packages/rpm/`에 넣는다.
+지금 설치를 위해 직접 수정하는 파일은 `bootstrap/config/server/server_active.json`이고, 받은 관리 서버 RPM은 `bootstrap/packages/rpm/`에 넣는다.
 
 ## 전체 구조
 
@@ -24,7 +24,8 @@ foreman-puppet/
 │   │   ├── versions.json             # 공통 제품 버전 기준
 │   │   ├── keys/                     # ★ GPG 공개키와 승인 주 지문
 │   │   ├── server/                   # 관리 서버 전용 설정
-│   │   │   ├── server.json           # ★ 관리 서버 주소·RPM 버전 입력
+│   │   │   ├── server_active.json    # ★ 최초 CA 활성 설치 입력 (기본)
+│   │   │   ├── server_standby.json   # ★ CA 비활성·후속 HA 준비용
 │   │   │   └── package-lists/        # 설치할 패키지 이름 (실제 RPM 아님)
 │   │   │       ├── foreman.json      # Foreman·Proxy·플러그인·PostgreSQL
 │   │   │       └── openvox-server.json # OpenVox Server·Agent
@@ -77,7 +78,7 @@ foreman-puppet/
 
 | 할 일 | 수정·실행 위치 |
 | --- | --- |
-| 관리 서버 설치값 입력 | bootstrap/config/server/server.json |
+| 관리 서버 설치값 입력 | bootstrap/config/server/server_active.json |
 | 관리 서버 RPM·키 넣기 | bootstrap/packages/rpm/ + bootstrap/config/keys/ |
 | 설치 실행 | bootstrap/server/의 5개 스크립트 |
 | Agent 반입 파일·주소 설정 | bootstrap/packages/agent/ + bootstrap/config/agent/{OS}-{버전}-{CPU}.json |
@@ -92,7 +93,7 @@ foreman-puppet/
 
 ```text
 최초 설치
-config/server/server.json + packages/rpm + config/keys → server/repo.sh → Java·제품 설치 → CA·configure
+config/server/server_active.json + packages/rpm + config/keys → server/repo.sh → Java·제품 설치 → CA·configure
 config/agent/{OS}-{버전}-{CPU}.json + packages/agent의 해당 OS·CPU 번들 → agent/install.sh --config 선택파일 → config.sh --config 동일파일
 
 설치 후 지속 관리

@@ -4,10 +4,10 @@
     "version": "9",
     "architecture": "x86_64"
   },
-  "host_fqdn": "server1.test.internal",
+  "host_fqdn": "{host_name}.host.internal",
   "foreman_fqdn": "foreman.zootopia.test.internal",
   "puppet_fqdn": "foreman.zootopia.test.internal",
-  "puppet_certname": "server1.test.internal",
+  "puppet_certname": "foreman.zootopia.test.internal",
   "package_versions": {
     "foreman": "5.0.1-1.el9",
     "foreman-installer": "5.0.1-1.el9",
@@ -80,5 +80,10 @@
     "java": {
       "rpm_jvm_parent": "/usr/lib/jvm"
     }
-  }
+  },
+  "server_certificate_sans": [
+    "server1.host.internal",
+    "server2.host.internal"
+  ],
+  "ca_enabled": false
 }
