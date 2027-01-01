@@ -62,7 +62,7 @@ rpm -qp --qf '%{NAME} %{VERSION}-%{RELEASE} %{ARCH}\n' bootstrap/packages/rpm/*.
 | --- | --- |
 | 관리 서버 RPM·repodata | packages/rpm/ |
 | 플랫폼별 Agent 번들·SHA256SUMS | packages/agent/<OS>-<버전>-<아키텍처>/ |
-| Foreman/OpenVox 공개키 | config/keys/foreman.asc, openvox.asc |
+| Foreman/OpenVox 공개키 | config/keys/foreman.pub, openvox.pub |
 | 승인한 공개키 주 지문 | config/keys/foreman.fingerprint, openvox.fingerprint |
 | 승인한 Agent SHA256SUMS 자체의 해시 | config/agent/<OS>-<버전>-<아키텍처>.manifest.sha256 |
 

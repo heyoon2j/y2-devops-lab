@@ -4,10 +4,12 @@
 
 | 파일 | 내용 |
 | --- | --- |
-| foreman.asc | 승인한 Foreman RPM 서명 공개키. 별도 반입 |
-| openvox.asc | 승인한 OpenVox RPM 서명 공개키. 별도 반입 |
+| foreman.pub | 승인한 Foreman RPM 서명 공개키. 별도 반입 |
+| openvox.pub | 승인한 OpenVox RPM 서명 공개키. 별도 반입 |
 | foreman.fingerprint | 별도 공식 출처와 대조한 Foreman 주 키의 40자리 대문자 지문. 현재 미확정으로 빈 파일 |
 | openvox.fingerprint | 승인할 OpenVox 주 키의 40자리 대문자 지문. 기존 선택값을 옮겼으며 실제 반입 키·공식 출처와 대조 필요 |
+
+공개키 기본 파일명은 foreman.pub·openvox.pub다. 내부 데이터가 GPG 공개키이면 .pub와 .asc 확장자는 검증 결과에 차이를 만들지 않는다. 기존 .asc 파일은 .pub로 이름을 바꾸거나 기존 JSON의 명시적 키 경로로 계속 사용할 수 있다. SSH 공개키는 RPM 검증용 GPG 공개키를 대체하지 않는다.
 
 지문 파일에는 공백 없이 지문 한 줄만 쓴다. 공개키가 디렉터리에 있다는 사실만으로 신뢰하지 않는다. 키에서 읽은 지문과 별도로 확인한 공식 지문을 대조한 후 승인값을 기록한다.
 현재 자동 준비 대상은 Foreman/OpenVox 각각 한 개 키다. Rocky·다른 배포자의 의존성 키는 별도로 승인·등록하며, 키 교체로 여러 키가 필요하면 해당 절차를 먼저 확장한다.

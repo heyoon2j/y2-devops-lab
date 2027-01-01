@@ -57,7 +57,7 @@ files=("$bundle"/*."$ext")
 for file in "${files[@]}"; do [[ ! -L $file && ${file##*/} =~ ^[A-Za-z0-9][A-Za-z0-9_.+:~-]+\.$ext$ ]] || error 'Invalid package filename or symlink'; done
 key=''; fingerprint=''
 if [[ $ext == rpm ]]; then
-  key_path=$(get .repository_key_files.openvox); key_path=${key_path:-config/keys/openvox.asc}
+  key_path=$(get .repository_key_files.openvox); key_path=${key_path:-config/keys/openvox.pub}
   key=$(path "$key_path") || { key=''; error 'Invalid OpenVox public key path'; }
   [[ -f $key && ! -L $key ]] || error 'Prepare the local OpenVox public key'
   fingerprint=$(get .repository_keys.openvox)

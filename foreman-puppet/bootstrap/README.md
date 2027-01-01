@@ -72,7 +72,7 @@ mkdir -p bootstrap/packages/rpm bootstrap/config/keys bootstrap/packages/manifes
 | 받은 파일 | 넣을 곳 |
 | --- | --- |
 | Foreman·installer·Proxy·플러그인·OpenVox Server/Agent·Java와 의존성 RPM | bootstrap/packages/rpm/ 바로 아래 |
-| 검증한 Foreman·OpenVox GPG 공개키 | bootstrap/config/keys/foreman.asc, openvox.asc (고정 파일명) |
+| 검증한 Foreman·OpenVox GPG 공개키 | bootstrap/config/keys/foreman.pub, openvox.pub (고정 파일명) |
 | SHA256SUMS·정확한 패키지 버전·출처 | bootstrap/packages/manifests/ (해시 목록의 상대 경로 유지) |
 | 다른 OS/CPU용 Agent RPM·Ubuntu DEB | 이 관리 서버 번들과 별도 보관 |
 | openvox9-release 같은 release RPM | 외부 repo 등록용. 현재 로컬 저장소 방식에는 필수 아님 |

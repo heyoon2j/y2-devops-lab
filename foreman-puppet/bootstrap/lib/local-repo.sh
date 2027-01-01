@@ -42,7 +42,7 @@ rpms=("$repo_dir"/*.rpm)
 ((${#rpms[@]})) || error 'No RPMs found in the local repository root'
 key_files=(); fingerprints=()
 for product in foreman openvox; do
-  value=$(get ".repository_key_files.$product"); value=${value:-config/keys/$product.asc}
+  value=$(get ".repository_key_files.$product"); value=${value:-config/keys/$product.pub}
   file=$(path "$value") || { error "Invalid repository_key_files.$product"; file=''; }
   [[ -n $value && -f $file && ! -L $file ]] || error "Prepare public key: $file"
   fingerprint=$(get ".repository_keys.$product")

@@ -11,8 +11,8 @@ cp "$project"/bootstrap/agent/install.sh "$root/agent/"
 cp "$project"/bootstrap/server/{repo,openvox-install,foreman-install}.sh "$root/server/"
 cp "$project"/bootstrap/config/{versions,server}.json "$root/config/"
 cp "$project"/bootstrap/config/package-lists/*.json "$root/config/package-lists/"
-printf 'plan fixture only; never a public key\n' > "$root/config/keys/foreman.asc"
-cp "$root/config/keys/foreman.asc" "$root/config/keys/openvox.asc"
+printf 'plan fixture only; never a public key\n' > "$root/config/keys/foreman.pub"
+cp "$root/config/keys/foreman.pub" "$root/config/keys/openvox.pub"
 printf 'A%.0s' {1..40} > "$root/config/keys/foreman.fingerprint"
 printf 'B%.0s' {1..40} > "$root/config/keys/openvox.fingerprint"
 printf 'plan fixture only; never RPM metadata\n' > "$root/packages/rpm/repodata/repomd.xml"
@@ -65,7 +65,7 @@ bash "$root/agent/install.sh" --config "$tmp/bad.json" > "$tmp/legacy-plan.json"
 blocked "$tmp/legacy-plan.json"
 # Management stages use fixed RPM/key paths and separate fingerprint approvals.
 bash "$root/server/repo.sh" > "$tmp/repo-plan.json"; ready "$tmp/repo-plan.json"
-jq -e --arg path "$root/config/keys/foreman.asc" '.operations[0].path == $path' "$tmp/repo-plan.json" >/dev/null
+jq -e --arg path "$root/config/keys/foreman.pub" '.operations[0].path == $path' "$tmp/repo-plan.json" >/dev/null
 jq -e --arg path "file://$root/packages/rpm" '.operations[-1].content | contains($path)' "$tmp/repo-plan.json" >/dev/null
 bash "$root/server/openvox-install.sh" > "$tmp/install-plan.json"; ready "$tmp/install-plan.json"
 jq -e --arg arg "--setopt=foreman-import.baseurl=file://$root/packages/rpm" '.operations[0].repository_args | index($arg) != null' "$tmp/install-plan.json" >/dev/null
@@ -76,6 +76,11 @@ rm "$root/config/keys/foreman.fingerprint"
 ln -s "$tmp/approved-fingerprint" "$root/config/keys/foreman.fingerprint"
 bash "$root/server/repo.sh" > "$tmp/repo-plan.json"; blocked "$tmp/repo-plan.json"
 rm "$root/config/keys/foreman.fingerprint"; cp "$tmp/approved-fingerprint" "$root/config/keys/foreman.fingerprint"
+# An explicitly configured legacy .asc filename remains supported.
+cp "$root/config/keys/foreman.pub" "$root/config/keys/foreman.asc"
+jq '.repository_key_files={foreman:"config/keys/foreman.asc"}' "$root/config/server.json" > "$tmp/legacy-server.json"
+bash "$root/server/repo.sh" --config "$tmp/legacy-server.json" > "$tmp/repo-plan.json"; ready "$tmp/repo-plan.json"
+jq -e --arg path "$root/config/keys/foreman.asc" '.operations[0].path == $path' "$tmp/repo-plan.json" >/dev/null
 # RPM Agent must have approved key/fingerprint files even though the bundle manifest matches.
 jq '.os={id:"rocky",version:"9",architecture:"x86_64"} | .package_versions["openvox-agent"]="9.4.0-1.el9"' "$root/config/input.json" > "$tmp/rpm.json"
 bash "$root/agent/install.sh" --config "$tmp/rpm.json" > "$tmp/rpm-plan.json"; ready "$tmp/rpm-plan.json"
@@ -83,6 +88,6 @@ cp "$root/config/keys/openvox.fingerprint" "$tmp/approved-openvox"
 printf 'invalid\n' > "$root/config/keys/openvox.fingerprint"
 bash "$root/agent/install.sh" --config "$tmp/rpm.json" > "$tmp/rpm-plan.json"; blocked "$tmp/rpm-plan.json"
 cp "$tmp/approved-openvox" "$root/config/keys/openvox.fingerprint"
-rm "$root/config/keys/openvox.asc"
+rm "$root/config/keys/openvox.pub"
 bash "$root/agent/install.sh" --config "$tmp/rpm.json" > "$tmp/rpm-plan.json"; blocked "$tmp/rpm-plan.json"
 printf 'PASS: %s platform plans; integrity approvals, missing/symlink records, fixed paths, RPM key requirements and legacy inputs. No apply performed.\n' "$count"
