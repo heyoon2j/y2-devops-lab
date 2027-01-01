@@ -22,13 +22,15 @@ foreman-puppet/
 │   │   └── config.sh                 # puppet.conf 작성·인증서 등록 안내
 │   ├── config/                       # 설정값·설정 원본
 │   │   ├── server.json               # ★ 관리 서버 주소·RPM 버전·키 경로 입력
-│   │   ├── agent.json                # ★ Agent 주소·버전·반입 경로 입력
+│   │   ├── agent.json                # 기존 기본 입력: Ubuntu 24.04 x86_64
 │   │   ├── versions.json             # 선택한 제품 버전 기준
 │   │   ├── package-lists/            # 설치할 패키지의 이름 목록 (실제 RPM 아님)
 │   │   │   ├── foreman.json          # Foreman·Proxy·플러그인·PostgreSQL
 │   │   │   └── openvox-server.json   # OpenVox Server·Agent
 │   │   ├── server/                   # installer answers YAML 템플릿
-│   │   └── agent/puppet.conf.tmpl     # Agent 설정 템플릿
+│   │   └── agent/                    # 플랫폼별 Agent 입력과 설정 템플릿
+│   │       ├── {OS}-{버전}-{CPU}.json # ★ --config로 선택할 16개 플랫폼 입력
+│   │       └── puppet.conf.tmpl      # puppet.conf 생성 템플릿
 │   ├── packages/                     # ★ 다운로드한 실제 설치 재료 (README 외 Git 제외)
 │   │   ├── rpm/                      # Rocky 9 x86_64 관리 서버 RPM·의존성·repodata
 │   │   ├── agent/                    # OS·CPU별 Agent RPM/DEB·의존성·SHA256SUMS
@@ -79,7 +81,7 @@ foreman-puppet/
 | 관리 서버 설치값 입력 | bootstrap/config/server.json |
 | 관리 서버 RPM·키 넣기 | bootstrap/packages/rpm/·keys/ |
 | 설치 실행 | bootstrap/server/의 5개 스크립트 |
-| Agent 반입 파일·주소 설정 | bootstrap/packages/agent/ + bootstrap/config/agent.json |
+| Agent 반입 파일·주소 설정 | bootstrap/packages/agent/ + bootstrap/config/agent/{OS}-{버전}-{CPU}.json |
 | Agent 설치·설정 | bootstrap/agent/install.sh → config.sh |
 | 최초 등록 API 연결 | bootstrap/user-data/ |
 | 서버의 Role·팀·환경 변경 | Foreman Hostgroup/호스트 설정 |
@@ -92,7 +94,7 @@ foreman-puppet/
 ```text
 최초 설치
 config/server.json + packages/rpm·keys → server/repo.sh → Java·제품 설치 → CA·configure
-config/agent.json + packages/agent의 해당 OS·CPU 번들 → agent/install.sh → config.sh
+config/agent/{OS}-{버전}-{CPU}.json + packages/agent의 해당 OS·CPU 번들 → agent/install.sh --config 선택파일 → config.sh --config 동일파일
 
 설치 후 지속 관리
 Foreman이 Role 배정 → Role이 Profile 선택 → Hiera가 data의 값 조회

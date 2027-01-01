@@ -17,12 +17,12 @@ PostgreSQL만 내부 조회 가능하다고 확인했으며 **16.x 제공 여부
 
 | 구성 요소·패키지명 | 역할 | 준비할 버전 | 준비 방법 |
 | --- | --- | --- | --- |
-| `foreman` | 웹·API·노드 관리 | **5.0.1** — RPM release는 받은 파일 확인 | 외부 다운로드·반입 |
+| `foreman` | 웹·API·노드 관리 | **5.0.1-1.el9** — 사용자가 반입 버전 확인 | 외부 다운로드·반입 |
 | `foreman-installer` | 설치·설정 도구 | **5.0.1-1.el9** | 외부 다운로드·반입 |
 | `foreman-proxy` | Smart Proxy | **5.0.1-1.el9** | 외부 다운로드·반입 |
-| `rubygem-foreman_puppet` | Foreman Puppet 플러그인 | **11.2.1** — RPM release 미확인 | 외부 다운로드·반입 |
-| `openvox-server` | Catalog 생성·Agent 통신·내장 CA | **9.2.0** — RPM release는 받은 파일 확인 | 외부 다운로드·반입 |
-| `openvox-agent` | 관리 서버 런타임·Agent | **9.4.0** — RPM release는 받은 파일 확인 | 외부 다운로드·반입 |
+| `rubygem-foreman_puppet` | Foreman Puppet 플러그인 | **11.2.1-1.fm5_0.el9** — 사용자가 반입 버전 확인 | 외부 다운로드·반입 |
+| `openvox-server` | Catalog 생성·Agent 통신·내장 CA | **9.2.0-1.el9** — 사용자가 반입 버전 확인 | 외부 다운로드·반입 |
+| `openvox-agent` | 관리 서버 런타임·Agent | **9.4.0-1.el9** — 관리 서버 반입 버전 확인 | 외부 다운로드·반입 |
 | `postgresql-server` | 로컬 DB | **16.x AppStream** — patch/release 미확정 | 내부 저장소 조회 가능, 16.x 여부 확인 필요 |
 | `java-21-openjdk-headless` | OpenVox Server용 Java 런타임 | **21 LTS, 최소 21.0.13 이상** — 실제 RPM release 미확정 | Rocky 9 x86_64 RPM·의존성 반입 또는 승인 내부 repo |
 
@@ -30,10 +30,12 @@ PostgreSQL만 내부 조회 가능하다고 확인했으며 **16.x 제공 여부
 Ubuntu의 `ruby-foreman-puppet`·`postgresql-16`, PGDG의 `postgresql16-server`와 혼용하지 않는다.
 installer·Proxy의 5.0.1-1.el9.noarch RPM은 [공식 목록](https://yum.theforeman.org/latest/el9/x86_64/)에서 확인한 값이다.
 플러그인은 [Foreman 5.0 공식 패키징 정의](https://github.com/theforeman/foreman-packaging/blob/rpm/5.0/packages/plugins/rubygem-foreman_puppet/rubygem-foreman_puppet.spec)의 **11.2.1 / Foreman >= 5.0**을 반영했다. 이전 10.1.3 후보를 대체한다. 배포 RPM의 전체 release·서명·실기 통합은 별도 확인한다.
-Foreman·OpenVox의 정확한 RPM release와 DB patch는 실제 받은 파일/승인 저장소에서 확인해 입력의 핀을 채운다.
+사용자가 확인한 Foreman·OpenVox Server·플러그인의 전체 RPM 버전은 server.json에 반영했다. 남은 DB patch/release는 실제 받은 파일/승인 저장소에서 확인해 입력의 핀을 채운다.
 입력 JSON의 package_versions에는 위 표의 축약 숫자가 아니라 받은 RPM의 정확한 VERSION-RELEASE를 적는다.
 입력 예제의 null은 실제 반입 파일로 채우기 위한 자리이며 버전 자동 선택을 뜻하지 않는다. Java는 현재 JSON의 package_versions에 넣지 않고 아래 별도 DNF 단계에서 검증·설치한다. 설치 실행기가 Java 버전을 자동 고정하지 않는다.
 저장소의 최신 후보로 버전을 자동 변경하지 않는다. 제품 목록과 버전은 확인 후 입력 JSON에 관리자가 지정한다.
+
+관리 서버에도 **openvox-agent 패키지가 필요하다**. 현재 설치기는 패키지에 포함된 `/opt/puppetlabs/puppet/bin/ruby`로 CA·설정을 처리하며 OpenVox 설정의 client_package도 openvox-agent다. 서버의 Agent 데몬을 정기 실행할지는 별도 운영 결정이다. 따라서 server.json과 서버 패키지 목록에서 openvox-agent를 제거하지 않는다.
 
 대상 노드에는 Agent와 의존성만 필요하다. 대상 OS/CPU별 번들은 [14개 조합 표](../docs/installation/OS_COMPATIBILITY.md#대상-agent-다운로드-목록)를 따르고 관리 서버 번들과 분리한다.
 
@@ -246,3 +248,8 @@ installer 재실행 뒤에도 JAVA_BIN이 유지되는지 확인한다. 현재 �
 현재 bootstrap은 관리 Server1에 공동 배치하는 최초 내장 CA 구성을 대상으로 한다. EFS 마운트·CA2 비활성 Standby·전환 스크립트·전용 CA 서버 설치를 자동 수행하지 않는다.
 Server1용 ca-init/configure를 CA2 승격에 그대로 재실행하지 않는다. 기존 CA 승계 시 새 CA를 생성하지 않으며 서버별 certname/개인키도 고유하게 유지한다.
 전용 CA는 추후 분리한다. EFS 검증·fencing·SSH 활성화/직접 검증·CA TG 변경과 SSM 없는 자동화 계획은 [장애 대응](../docs/operations/FAILURE_RUNBOOK.md)을 따른다.
+
+## 플랫폼별 Agent 설정 파일
+
+대상 노드 설치 입력은 `bootstrap/config/agent/{OS}-{버전}-{아키텍처}.json`을 선택해 install.sh와 config.sh 양쪽에 --config로 전달한다.
+파일 목록·버전 예외·노드별 입력은 [플랫폼별 Agent JSON 선택](REFERENCE.md#플랫폼별-agent-json-선택)을 따른다. 기본 agent.json은 호환용으로 보존하며 선택 파일과 자동 병합되지 않는다.

@@ -13,12 +13,12 @@
     "openvox": "0E26429987002418F9513F2A5FB999C2D62FF3D9"
   },
   "package_versions": {
-    "foreman": null,
+    "foreman": "5.0.1-1.el9",
     "foreman-installer": "5.0.1-1.el9",
     "foreman-proxy": "5.0.1-1.el9",
-    "openvox-agent": null,
-    "openvox-server": null,
-    "rubygem-foreman_puppet": null,
+    "openvox-agent": "9.4.0-1.el9",
+    "openvox-server": "9.2.0-1.el9",
+    "rubygem-foreman_puppet": "11.2.1-1.fm5_0.el9",
     "postgresql-server": null
   },
   "ca_fqdn": "foreman.zootopia.test.internal",

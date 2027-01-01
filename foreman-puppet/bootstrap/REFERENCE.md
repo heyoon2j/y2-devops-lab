@@ -69,10 +69,11 @@ CA는 기존 상태를 재생성하지 않으며 최초 구성 후 전체 상태
 
 ## Agent 설치·인증서 등록
 
-실제 입력은 [config/agent.json](config/agent.json)이다. 이 파일은 대상 노드 한 대의 설치 입력이며 전체 노드 공통의 고정 certname을 뜻하지 않는다. 현재 Ubuntu 24.04 x86_64는 첫 검증 노드 예시로, 실제 대상에 맞춰 확인한다.
+배포용 입력은 **config/agent/{OS}-{버전}-{아키텍처}.json**에서 선택한다. 아래 플랫폼별 목록을 참고한다. [config/agent.json](config/agent.json)은 기존 기본 실행을 위한 Ubuntu 24.04 x86_64 입력으로 보존하며, 플랫폼별 파일과 자동 동기화되거나 병합되지 않는다. 어느 파일이든 대상 노드 한 대의 설치 입력이며 전체 노드 공통의 고정 certname을 뜻하지 않는다.
 
 외부 repo 등록 단계는 없다. OS·CPU가 같은 대상 노드에서 반입한 Agent·의존성 번들을 사용한다.
 예: bootstrap/packages/agent/ubuntu-24.04-x86_64/ 안에 DEB와 SHA256SUMS를 넣는다. Rocky/AL은 별도 폴더에 RPM을 넣는다.
+관리 서버의 openvox-agent는 현재 설치기에서 Ruby/Puppet 런타임으로도 사용하므로 필요하다. 서버에서 Agent 데몬을 주기적으로 실행하는 것과 패키지 필요 여부는 별개다.
 Agent만 설치할 때 Java는 필요 없다. 대상 노드에 공통 관리 서버 RPM 묶음을 복사해 설치하지 않는다.
 
 다운로드 환경에서 먼저 공식 RPM 서명 또는 Debian의 서명된 저장소 metadata와 패키지 해시를 검증한다.
@@ -85,7 +86,7 @@ sha256sum -- *.deb > SHA256SUMS
 sha256sum SHA256SUMS
 ```
 
-마지막 64자리 값을 승인된 별도 기록으로 보관하고 config/agent.json의 packages.manifest_sha256에 넣는다.
+마지막 64자리 값을 승인된 별도 기록으로 보관하고 선택한 플랫폼 JSON의 packages.manifest_sha256에 넣는다.
 번들과 함께 받은 검증되지 않은 목록을 그대로 신뢰하지 않는다. 이는 자체 생성한 해시만으로 공식 출처를 증명한다는 뜻이 아니다.
 
 표의 `<…>`는 설명용 자리표시자이며 그대로 입력하면 안 된다. 예시 버전도 실제 반입 패키지와 대조한다. 아직 확인하지 않은 지문·해시·버전은 입력 JSON의 null을 유지한다.
@@ -118,6 +119,45 @@ Role·deploy_env·team·dr_site·puppet_managed는 Foreman 등록/중앙 분류 
 config는 puppet.conf를 작성하고 인증서 bootstrap 명령을 안내한다. 자동 CSR 승인·정기 실행 활성화는 하지 않는다.
 내장 CA 지문 검증·CSR 승인·첫 적용·Foreman Report·두 번째 무변경 성공을 확인한 뒤 정기 실행을 활성화한다.
 패키지 설치 스크립트 자체의 동작/서비스 시작 여부도 테스트 노드에서 확인한다.
+
+## 플랫폼별 Agent JSON 선택
+
+OS·버전·아키텍처별로 16개 파일을 준비했다. Ubuntu 20.04 두 파일은 미지원 대상을 다른 OS로 속여 설치하지 않도록 명시한 준비용이며, 기존 설치기는 계속 거부한다. 나머지 14개도 실제 패키지 제공·설치 성공을 보장하는 목록은 아니다.
+
+| 설정 파일 | Agent 버전 기준 | 상태 |
+| --- | --- | --- |
+| [ubuntu-20.04-x86_64.json](config/agent/ubuntu-20.04-x86_64.json) | 지원·버전 확인 TODO | 설치기 거부·사전 준비용 |
+| [ubuntu-20.04-aarch64.json](config/agent/ubuntu-20.04-aarch64.json) | 지원·버전 확인 TODO | 설치기 거부·사전 준비용 |
+| [ubuntu-22.04-x86_64.json](config/agent/ubuntu-22.04-x86_64.json) | 9.4.0 계열, release 미확인 | 입력 지원·실기 검증 필요 |
+| [ubuntu-22.04-aarch64.json](config/agent/ubuntu-22.04-aarch64.json) | 9.4.0 계열, release 미확인 | 입력 지원·실기 검증 필요 |
+| [ubuntu-24.04-x86_64.json](config/agent/ubuntu-24.04-x86_64.json) | 9.4.0 계열, release 미확인 | 입력 지원·실기 검증 필요 |
+| [ubuntu-24.04-aarch64.json](config/agent/ubuntu-24.04-aarch64.json) | 9.4.0 계열, release 미확인 | 입력 지원·실기 검증 필요 |
+| [ubuntu-26.04-x86_64.json](config/agent/ubuntu-26.04-x86_64.json) | 9.4.0 계열, release 미확인 | 입력 지원·실기 검증 필요 |
+| [ubuntu-26.04-aarch64.json](config/agent/ubuntu-26.04-aarch64.json) | 9.4.0 계열, release 미확인 | 입력 지원·실기 검증 필요 |
+| [rocky-8-x86_64.json](config/agent/rocky-8-x86_64.json) | 9.4.0 계열, release 미확인 | 입력 지원·실기 검증 필요 |
+| [rocky-8-aarch64.json](config/agent/rocky-8-aarch64.json) | 9.4.0 계열, release 미확인 | 입력 지원·실기 검증 필요 |
+| [rocky-9-x86_64.json](config/agent/rocky-9-x86_64.json) | 9.4.0-1.el9 반영 | 입력 지원·실기 검증 필요 |
+| [rocky-9-aarch64.json](config/agent/rocky-9-aarch64.json) | 9.4.0 계열, release 미확인 | 입력 지원·실기 검증 필요 |
+| [amzn-2-x86_64.json](config/agent/amzn-2-x86_64.json) | 8.33.0 계열, release 미확인 | 입력 지원·실기 검증 필요 |
+| [amzn-2-aarch64.json](config/agent/amzn-2-aarch64.json) | 8.33.0 계열, release 미확인 | 입력 지원·실기 검증 필요 |
+| [amzn-2023-x86_64.json](config/agent/amzn-2023-x86_64.json) | 9.4.0 계열, release 미확인 | 입력 지원·실기 검증 필요 |
+| [amzn-2023-aarch64.json](config/agent/amzn-2023-aarch64.json) | 9.4.0 계열, release 미확인 | 입력 지원·실기 검증 필요 |
+
+아키텍처 입력은 x86_64/aarch64로 통일한다. Ubuntu의 실제 DEB 아키텍처는 각각 amd64/arm64다.
+EL9 패키지 release를 Ubuntu·EL8·Amazon 또는 확인되지 않은 ARM 패키지에 복사하지 않는다. AL2는 기존 8.33.0 계열 예외를 유지한다.
+
+프로젝트 루트에서 대상에 맞는 파일을 **설치와 설정 양쪽에 동일하게** 전달한다. 기본 실행은 계획 확인이다.
+
+```sh
+bash bootstrap/agent/install.sh --config bootstrap/config/agent/rocky-9-x86_64.json
+bash bootstrap/agent/config.sh --config bootstrap/config/agent/rocky-9-x86_64.json
+```
+
+각 계획을 검토하고 해당 단계의 조건을 충족한 뒤 각각 --apply를 붙인다. 설정 계획은 OpenVox의 Ruby 런타임이 설치된 뒤 실행할 수 있다.
+--config 파일 경로는 실행 위치 기준이고, JSON 내부 packages.path·repository_key_files의 상대 경로는 기존과 동일하게 bootstrap 기준이다. JSON이 하위 폴더에 있다고 상대 경로 기준이 바뀌지 않는다.
+
+플랫폼 JSON은 환경/노드별 설정의 기본 입력으로 사용한다. 배포 시 해당 파일의 사본에 고유 certname, 실제 코드 환경, 내장 CA 지문, 정확한 Agent 전체 버전, 해당 번들의 manifest 해시를 채운다. 여러 노드에 같은 certname을 재사용하지 않는다.
+현재는 파일 선택과 입력 작성이 수동이며 user-data가 OS를 자동 감지하거나 여러 설정을 병합하는 기능은 추가하지 않았다. null은 미확정 값으로 유지하며 잘못된 값으로 설치 차단을 우회하지 않는다.
 
 ## 중앙 파라미터와 이전 구성
 

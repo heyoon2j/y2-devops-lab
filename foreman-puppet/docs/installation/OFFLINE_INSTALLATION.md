@@ -40,6 +40,28 @@ RPM 목록에는 내부 패키지명이 포함될 수 있으므로 보고서는 
 이 경우 관리 서버 OS/CPU 또는 제품 버전 변경을 결정하고 나서 설치 코드를 수정한다.
 관리 서버 패키지 목록은 `bootstrap/config/package-lists/foreman.json`이며 Rocky 9 x86_64용이다. 실제 제공·revision을 확인한다.
 
+### PostgreSQL 반입 선택
+
+이번 로컬 DB는 **Rocky 9 AppStream의 PostgreSQL 16**으로 선택한다. 패키지명은 `postgresql-server`이며 PGDG의 `postgresql16-server`와 혼용하지 않는다.
+정확한 16.x patch와 RPM release는 승인된 AppStream metadata에서 선택한다. 현재 작성 환경의 공식 Rocky 저장소 조회는 HTTP 403으로 차단돼 전체 버전을 확인하지 못했으므로 server.json의 해당 핀은 null로 유지한다. 확인되지 않은 release를 추정해 입력하지 않는다.
+
+내부 서버와 같은 Rocky 9 세부 버전·x86_64의 **별도 다운로드 VM/컨테이너**에서, 승인된 Rocky BaseOS/AppStream만 활성화하고 아래 순서로 후보를 확인한다. dnf-plugins-core가 준비돼 있어야 한다.
+
+```sh
+sudo dnf module enable postgresql:16
+dnf repoquery --latest-limit=1 --qf '%{name} %{version}-%{release} %{arch}' postgresql-server
+dnf download --resolve --alldeps --destdir ./postgresql16-rpms postgresql-server
+```
+
+module enable은 다운로드 환경의 설정을 변경한다. 기존 DB가 있는 관리 서버에서 무작정 실행하는 절차가 아니다.
+조회·다운로드 시점이 달라지면 받은 RPM을 최종 기준으로 대조한다. 해당 폴더에서 다음으로 실제 VERSION-RELEASE를 확인하고 server.json의 package_versions.postgresql-server에 입력한다.
+
+```sh
+rpm -qp --qf '%{NAME} %{VERSION}-%{RELEASE} %{ARCH}\n' ./postgresql16-rpms/postgresql-server-*.rpm
+```
+
+본체와 의존성뿐 아니라 **원본 module metadata**도 보존한다. 위 다운로드 명령만으로 완성된 모듈 저장소가 만들어지지는 않는다. 다음 절의 저장소 metadata·서명·해시·폐쇄망 설치 검증까지 진행한다.
+
 ## 3. 외부 다운로드 환경에서 번들 생성
 
 맥북에서 다른 AI에게 준비를 맡길 때는 [컨테이너 번들 작업 요청서](MACOS_RPM_BUNDLE_AI_REQUEST.md)를 전달한다.
