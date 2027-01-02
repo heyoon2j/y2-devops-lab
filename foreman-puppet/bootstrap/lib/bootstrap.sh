@@ -42,6 +42,9 @@ case $action in
 esac
 command -v jq >/dev/null || { echo 'jq is required for repository/package stages' >&2; exit 1; }
 jq -e 'type=="object"' "$input" >/dev/null
+source "$root/lib/package-version.sh"
+version_file=$root/config/version.json
+jq -e '.server | type == "object"' "$version_file" >/dev/null
 get() { jq -r "$1 // empty" "$input"; }
 os_id=$(get .os.id); os_version=$(get .os.version); arch=$(get .os.architecture)
 errors=(); operations='[]'
@@ -83,13 +86,16 @@ case $action in foreman-install) package_file=foreman.json;; openvox-install) pa
   ((${#packages[@]})) || error 'Package list is empty'
   for package in "${packages[@]}"; do
     [[ $package =~ ^[a-z0-9][a-z0-9+._-]*$ ]] || { error 'Invalid package list'; continue; }
-    pin=$(get ".package_versions[\"$package\"]")
-    [[ $pin =~ ^[A-Za-z0-9.+:~_-]+$ ]] || error "Set valid package_versions.$package"
-    baseline_key=$package
-    [[ $package != rubygem-foreman_puppet ]] || baseline_key=foreman-puppet-plugin
+    policy=$(jq -r --arg key "$package" '.server[$key] // empty' "$version_file")
+    version_policy_valid "$policy" || error "Set server.$package in config/version.json"
+    requested=$(get ".package_versions[\"$package\"]")
+    if [[ -n $requested ]]; then
+      version_matches "$policy" "$requested" || error "Legacy package_versions.$package conflicts with config/version.json"
+      policy=$requested
+    fi
+    pin=''
+    if ! pin=$(version_resolve "$policy" "$package" "$local_path" rpm); then error "Cannot resolve $package from config/version.json and approved RPMs"; fi
     [[ $package != postgresql-server ]] || { [[ $pin == 16.* ]] || error 'PostgreSQL 16 stream is required; select/verify it before install'; }
-    baseline=$(jq -r --arg key "$baseline_key" '.[$key] // empty' "$root/config/versions.json")
-    if [[ -n $baseline && $pin != "$baseline" && $pin != "$baseline-"* ]]; then error "Pin $package to upstream $baseline plus distribution revision"; fi
     pins=$(jq -c --arg key "$package" --arg value "$pin" '. + {($key):$value}' <<<"$pins")
   done
   add "$(jq -nc --arg os "$os_id" --arg version "$os_version" --argjson pins "$pins" --argjson repository_args "$(printf '%s\n' "${repo_args[@]}" | jq -Rsc 'split("\n") | map(select(length>0))')" '{type:"packages",os:$os,version:$version,pins:$pins,repository_args:$repository_args}')"

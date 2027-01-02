@@ -1,0 +1,66 @@
+{
+  "server": {
+    "foreman": "5.0.1-1.el9",
+    "foreman-installer": "5.0.1-1.el9",
+    "foreman-proxy": "5.0.1-1.el9",
+    "openvox-agent": "9.4.0-1.el9",
+    "openvox-server": "9.2.0-1.el9",
+    "rubygem-foreman_puppet": "11.2.1-1.fm5_0.el9",
+    "postgresql-server": "16.16-1.module+el9.9.0+40523+330be0f8"
+  },
+  "agent": {
+    "ubuntu-20.04-x86_64": null,
+    "ubuntu-20.04-aarch64": null,
+    "ubuntu-22.04-x86_64": "9.4.0",
+    "ubuntu-22.04-aarch64": "9.4.0",
+    "ubuntu-24.04-x86_64": "9.4.0",
+    "ubuntu-24.04-aarch64": "9.4.0",
+    "ubuntu-26.04-x86_64": "9.4.0",
+    "ubuntu-26.04-aarch64": "9.4.0",
+    "rocky-8-x86_64": "9.4.0",
+    "rocky-8-aarch64": "9.4.0",
+    "rocky-9-x86_64": "9.4.0-1.el9",
+    "rocky-9-aarch64": "9.4.0",
+    "amzn-2-x86_64": "8.33.0",
+    "amzn-2-aarch64": "8.33.0",
+    "amzn-2023-x86_64": "9.4.0",
+    "amzn-2023-aarch64": "9.4.0"
+  },
+  "database": {
+    "engine": "postgresql",
+    "major": 16,
+    "rds_engine": "aurora-postgresql",
+    "rds_major": 16,
+    "rds_minor": null,
+    "migration_policy": "Keep PostgreSQL major 16. Local security-fix baseline and desired Aurora baseline: 16.16. Confirm Rocky signed RPM availability and db.serverless orderability in ap-northeast-2 before installing/migrating; do not assume upstream and Aurora release availability coincide.",
+    "rds_region": "ap-northeast-2",
+    "rds_deployment": "aurora_serverless_v2",
+    "rds_instance_class": "db.serverless",
+    "rds_engine_mode": "provisioned",
+    "local_minor": "16.16",
+    "rds_target_minor": "16.16",
+    "rds_version_verified": false,
+    "local_rpm_verified": false,
+    "security_review": {
+      "checked_at": "2027-01-02",
+      "upstream_release": "16.16",
+      "upstream_release_date": "2026-11-12",
+      "upstream_tag": "REL_16_16",
+      "source": "https://github.com/postgres/postgres/blob/REL_16_16/doc/src/sgml/release-16.sgml",
+      "scope": "Upstream released security fixes reviewed; Rocky signed RPM availability/errata and Seoul Aurora Serverless v2 orderability have not been verified."
+    },
+    "local_rpm": {
+      "filename": "postgresql-server-16.16-1.module+el9.9.0+40523+330be0f8.x86_64.rpm",
+      "url": "https://download.rockylinux.org/pub/rocky/9/AppStream/x86_64/os/Packages/p/postgresql-server-16.16-1.module%2Bel9.9.0%2B40523%2B330be0f8.x86_64.rpm",
+      "architecture": "x86_64",
+      "module_build": "el9.9.0+40523+330be0f8",
+      "listing_confirmation": "user-provided official Rocky package link; signature, dependencies and installation not verified"
+    }
+  },
+  "java": {
+    "package": "java-21-openjdk-headless",
+    "major": 21,
+    "minimum_version": "21.0.13",
+    "installation": "manual_rpm_step"
+  }
+}

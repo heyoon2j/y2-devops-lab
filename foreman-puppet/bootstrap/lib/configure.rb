@@ -219,6 +219,17 @@ module Bootstrap
         }
       }
     end
+    def version_policy
+      @version_policy ||= JSON.parse(File.read(File.join(config_root, 'version.json')))
+    end
+    def version_matches?(policy, actual)
+      return false unless policy.is_a?(String) && actual.is_a?(String) && /\A[0-9][A-Za-z0-9.+:~_-]*\z/.match?(actual)
+      return /\A16\.[0-9]+(?:\.[0-9]+)?(?:-[A-Za-z0-9.+:~_-]+)?\z/.match?(actual) if policy == '16.*'
+      policy.include?('-') ? actual == policy : (actual == policy || actual.start_with?(policy + '-'))
+    end
+    def package_version(package)
+      get('package_versions.' + package) || version_policy.fetch('server', {})[package]
+    end
     def packages
       ['foreman.json', 'openvox-server.json'].flat_map { |name| JSON.parse(File.read(File.join(config_root, 'server', 'package-lists', name))) }
     end
@@ -288,12 +299,15 @@ module Bootstrap
         enabled = ca_enabled
         certificate_names = server_certificate_names(v)
         errors << 'Remove legacy installer argument lists; use JSON installation inputs' if cfg.key?('installer')
-        baselines = JSON.parse(File.read(File.join(config_root, 'versions.json')))
         packages.each do |package|
-          pin = need('package_versions.' + package, /\A[A-Za-z0-9.+:~_-]+\z/)
-          errors << 'PostgreSQL 16 stream is required' if package == 'postgresql-server' && !pin.start_with?('16.')
-          expected = baselines[package]
-          errors << "Wrong upstream pin: #{package}" if expected && pin != expected && !pin.start_with?(expected + '-')
+          policy = version_policy.fetch('server', {})[package]
+          valid = policy.is_a?(String) && (policy == '16.*' || /\A[0-9][A-Za-z0-9.+:~_-]*\z/.match?(policy))
+          errors << "Set valid server.#{package} in config/version.json" unless valid
+          pin = package_version(package)
+          if get('package_versions.' + package) && !version_matches?(policy, pin)
+            errors << "Legacy package_versions.#{package} conflicts with config/version.json"
+          end
+          errors << 'PostgreSQL 16 stream is required' if package == 'postgresql-server' && !(pin.is_a?(String) && pin.start_with?('16.'))
         end
         if action == 'ca-init'
           if enabled
@@ -426,7 +440,7 @@ module Bootstrap
         raise 'Set actual host FQDN before configure' unless run(['hostname', '-f'], seconds: 10).strip == plan.cfg['host_fqdn']
         plan.packages.each do |package|
           actual = run(['rpm', '-q', '--qf', '%{VERSION}-%{RELEASE}', package], seconds: 30).strip
-          raise "Install pinned package first: #{package}" unless actual == plan.cfg['package_versions'][package]
+          raise "Install pinned package first: #{package}" unless plan.version_matches?(plan.package_version(package), actual)
         end
       end
       plan.operations.each do |operation|

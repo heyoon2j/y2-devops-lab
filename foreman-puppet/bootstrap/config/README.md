@@ -2,7 +2,7 @@
 
 ```text
 config/
-├── versions.json                 # 공통 제품 버전 기준
+├── version.json                 # 서버·Agent·PostgreSQL/RDS·Java 버전 기준
 ├── keys/                         # GPG 공개키·승인 주 지문
 ├── server/
 │   ├── server_active.json        # CA 활성, 최초 구축 기본 입력
@@ -48,3 +48,9 @@ Standby ca-init는 오류로 차단하고 CA setup 명령을 생성하지 않는
 Agent 루트 중복 agent.json은 제거했으며 노드별 고유 certname을 유지한다. 대상 Agent 인증서는 관리 서버의 공유 leaf와 다르다.
 
 속성 설명은 [설치 상세](../REFERENCE.md), 실행 순서는 [설치 시작](../README.md), 실제 장애 전환은 [장애 대응](../../docs/operations/FAILURE_RUNBOOK.md)을 따른다.
+
+## 패키지 버전은 한 곳에서 관리
+
+server_active.json·server_standby.json·플랫폼별 Agent JSON에는 package_versions를 쓰지 않는다. version.json의 server/agent에서 버전 기준을 읽는다.
+PostgreSQL은 server.postgresql-server=16.16와 database.major/rds_major=16으로 로컬→RDS 이전 기준을 맞췄다. 정확한 패키지 release는 승인 반입 파일에서 읽어 설치 시 고정한다. 이전 대상은 서울(ap-northeast-2)의 Aurora PostgreSQL Serverless v2(engine aurora-postgresql, class db.serverless, engine mode provisioned)다. rds_minor는 실제 생성 가능 옵션과 원본 버전을 대조해 정한다. 현재 실제 리전 API 결과를 조회한 것은 아니다.
+Java 기준도 같은 파일에 있지만 설치 단계는 수동이다. [공통 버전 관리](../REFERENCE.md#공통-버전-관리)를 따른다.

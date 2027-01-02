@@ -18,9 +18,9 @@ config/server/package-lists는 설치할 패키지 이름이며, packages는 다
 
 ## server.json 속성 설명
 
-실제 입력은 [Active](config/server/server_active.json) 또는 [Standby](config/server/server_standby.json)를 선택한다. 기본은 Active다. 이미 합의한 DNS·포트·최초 CA 모드는 채워져 있다. null인 버전은 실제 반입 파일로 확인한다. 패키지 서명 키의 승인 지문은 별도 config/keys 기록에서 읽는다.
+실제 입력은 [Active](config/server/server_active.json) 또는 [Standby](config/server/server_standby.json)를 선택한다. 기본은 Active다. 이미 합의한 DNS·포트·최초 CA 모드는 채워져 있다. 패키지 버전은 공통 config/version.json에서 관리한다. 패키지 서명 키의 승인 지문은 별도 config/keys 기록에서 읽는다.
 
-표의 `<…>`는 설명용 자리표시자이며 그대로 입력하면 안 된다. 예시 버전도 실제 반입 패키지와 대조한다. 아직 확인하지 않은 노드 CA 지문·버전은 JSON의 null을 유지한다. 패키지 서명 지문·번들 해시는 아래 별도 승인 기록에서 관리한다.
+표의 `<…>`는 설명용 자리표시자이며 그대로 입력하면 안 된다. 예시 버전도 실제 반입 패키지와 대조한다. 아직 확인하지 않은 노드 CA 지문은 JSON의 null을 유지하고, 미확정 패키지 release는 공통 버전 정책과 승인된 반입 파일로 확인한다. 패키지 서명 지문·번들 해시는 아래 별도 승인 기록에서 관리한다.
 
 | 속성 | 의미·현재 기준 | 예시 |
 | --- | --- | --- |
@@ -34,7 +34,6 @@ config/server/package-lists는 설치할 패키지 이름이며, packages는 다
 | ca_mode | 내장 CA 방식의 기존 선택값. 현재 internal_primary만 지원하며 활성 여부는 ca_enabled로 결정 | `"internal_primary"` |
 | ca_enabled | CA 역할을 지정하는 Boolean. Active true / Standby false | `true` 또는 `false` |
 | server_certificate_sans | 공유 leaf에 포함할 실제 두 서버의 추가 DNS SAN 목록. 와일드카드는 지원하지 않음. 공통 서비스 이름과 로컬 host_fqdn은 자동 포함 | `["server1.host.internal", "server2.host.internal"]` |
-| package_versions | foreman·foreman-installer·foreman-proxy·openvox-agent·openvox-server·rubygem-foreman_puppet·postgresql-server의 정확한 VERSION-RELEASE. 축약 제품 버전만 넣지 않음 | `"foreman-installer": "5.0.1-1.el9"` — 받은 RPM과 대조 |
 | repositories.mode | existing 유지. 외부 제품 repo 등록 대신 반입 저장소를 사용 | `"existing"` |
 | repositories.enabled_ids | 설치 시 허용할 저장소 ID 목록. foreman-import와 필요한 승인 OS/DB repo ID를 실제 서버에서 확인 | `["foreman-import", "<승인 OS 저장소 ID>", "<승인 DB 저장소 ID>"]` |
 | repositories.local_id | 생성할 file:// 저장소 ID. 현재 foreman-import | `"foreman-import"` |
@@ -43,7 +42,7 @@ config/server/package-lists는 설치할 패키지 이름이며, packages는 다
 | directory_reference | 서비스별 설치·설정·로그·CA·SSL·Java 경로를 기록한 참고 목록. 스크립트는 읽지 않으며 값을 바꿔도 설치 경로가 변경되지 않음 | `directory_reference.foreman.configuration: "/etc/foreman"` — 참고용 |
 
 키·경로 목록의 세부 의미는 [리눅스 경로](../docs/operations/LINUX_PATHS.md), 통신과 인증서 용도는 [구간별 TLS](../docs/architecture/ACM_AND_BACKEND_TLS.md)를 따른다.
-Java 버전은 현재 package_versions 입력 대상이 아니며 [설치 시작 안내](README.md)의 별도 RPM 설치·실행 경로 검증 단계를 따른다.
+Java 버전 기준은 공통 version.json의 java 항목이며 [설치 시작 안내](README.md)의 별도 RPM 설치·실행 경로 검증 단계를 따른다.
 
 ### 서버별 FQDN을 공통 JSON에서 생성
 
@@ -68,8 +67,55 @@ JSON 원본은 변경하지 않는다. 기존 private 입력에 puppet_certname 
 rpm -qp --qf '%{NAME} %{VERSION}-%{RELEASE} %{ARCH}\n' bootstrap/packages/rpm/*.rpm
 ```
 
-출력의 패키지 이름과 VERSION-RELEASE를 package_versions의 같은 이름에 입력한다. PostgreSQL을 내부 repo에서 설치한다면 해당 repo의 정확한 후보를 확인한다.
+출력의 패키지 이름과 VERSION-RELEASE를 config/version.json의 server 또는 agent 항목에 고정할 수 있다. PostgreSQL 기본값은 사용자가 확인한 `16.16-1.module+el9.9.0+40523+330be0f8`으로 고정했다. 다른 빌드로 변경할 때도 승인한 전체 VERSION-RELEASE를 공통 server.postgresql-server에 지정한다.
 동일 패키지의 여러 버전이 있으면 승인한 하나를 선택하며 의존성·서명을 검증한다.
+
+## 공통 버전 관리
+
+[config/version.json](config/version.json)만 수정한다. 기존 versions.json은 제거했으며 서버·Agent 배포 입력의 package_versions도 제거했다.
+
+| 항목 | 내용 |
+| --- | --- |
+| server | Rocky9 x86_64 관리 서버 패키지별 버전. Foreman5.0.1-1.el9, installer/Proxy5.0.1-1.el9, OpenVox Server9.2.0-1.el9, Agent9.4.0-1.el9, plugin11.2.1-1.fm5_0.el9 |
+| server.postgresql-server | `16.16-1.module+el9.9.0+40523+330be0f8`. 공식 Rocky 파일 링크로 확인한 전체 VERSION-RELEASE. 변경 시 이 항목 수정 |
+| agent | Ubuntu20/22/24/26·Rocky8/9·Amazon2/2023 × x86_64/aarch64의 16개 버전 기준 |
+| database | 로컬 PostgreSQL major16 → 서울(ap-northeast-2) Aurora PostgreSQL Serverless v2 16 계열. engine aurora-postgresql / class db.serverless / engine mode provisioned. rds_minor는 생성 가능 옵션 조회 후 확정 |
+| java | java-21-openjdk-headless, major21·최소21.0.13. 실제 RPM 설치·JAVA_BIN 지정은 수동 |
+
+### 버전 문자열 해석
+
+| 예시 | 동작 |
+| --- | --- |
+| 9.4.0-1.el9 | 정확한 전체 버전. 설치 후에도 일치 확인 |
+| 9.4.0 | 승인한 플랫폼 번들의 openvox-agent 한 개에서 전체 버전을 추출. 다른 patch인9.4.1은 허용하지 않음 |
+| 16.* | PostgreSQL16 계열 정책. 승인한 PostgreSQL 서버 RPM 한 개의 전체 버전을 추출. 17은 허용하지 않음 |
+| null | Ubuntu20처럼 버전/패키지 지원이 미확정. 설치 허용을 뜻하지 않음 |
+
+제품 버전/major 정책은 인터넷 최신 버전 조회가 아니다. 동일 번들에 후보가 여러 개이거나 일치하지 않는 버전이면 중단한다. 추출된 전체 버전은 plan에 표시하고 설치 후 동일한지 확인한다.
+기존 private 입력의 package_versions는 공통 정책에 일치하는 경우만 호환용으로 읽는다. 새 입력에서는 이 속성을 추가하지 않는다.
+승인 키·서명·번들 해시·OS/CPU 검증은 그대로 유지한다. 제품 버전 숫자가 일치한다고 보안 취약점 해소나 실제 통합 검증 완료를 뜻하지 않는다.
+
+### PostgreSQL minor 보안 수정 기준
+
+2027-01-02 공식 PostgreSQL 태그와 릴리스 노트에서 **16.16 / 2026-11-12**를 확인해 로컬 minor 목표를16.16으로 정했다. 알려진 보안 수정이 포함된 정식 릴리스라는 근거이며 취약점이 전혀 없다는 보장은 아니다.
+server.postgresql-server는 `16.16-1.module+el9.9.0+40523+330be0f8`으로 고정했다. database.local_rpm에 사용자가 제공한 공식 파일 링크를 기록했다. el9.9.0 모듈 빌드이므로 실제 대상 Rocky 세부 버전·의존성·원본 module metadata를 확인한다.
+database.local_minor와 rds_target_minor는16.16이다. rds_target_minor는 희망 목표이며 실제 서울 Aurora 제공 확인값 rds_minor는 아직 null이다. local_rpm_verified=false는 RPM 서명·의존성·설치 검증 미완료를, rds_version_verified=false는 Aurora 생성 가능 여부 미확인을 뜻한다. 공식 RPM 링크의 사용자 확인과 설치 검증은 구분한다. 이 표시는 자동 승인을 대신하지 않는다.
+Rocky 패키지와 Aurora 보안 수정/가용 버전을 확인한 뒤 반입·이전을 진행한다. Aurora가 아직16.16을 제공하지 않으면 기존 버전을 안전하다고 추정하거나 목표값을 제공 확인값으로 복사하지 않는다.
+근거는 version.json의 database.security_review와 [공식 릴리스 노트](https://github.com/postgres/postgres/blob/REL_16_16/doc/src/sgml/release-16.sgml)에 기록했다.
+
+### Agent 플랫폼별 기준
+
+| OS | x86_64 | aarch64 |
+| --- | --- | --- |
+| Ubuntu20.04 | 미확정·설치 차단 | 미확정·설치 차단 |
+| Ubuntu22.04/24.04/26.04 | 9.4.0 | 9.4.0 |
+| Rocky8 | 9.4.0 | 9.4.0 |
+| Rocky9 | 9.4.0-1.el9 확인값 | 9.4.0 |
+| Amazon Linux2 | 8.33.0 | 8.33.0 |
+| Amazon Linux2023 | 9.4.0 | 9.4.0 |
+
+각 배포판·CPU의 정확한 release·서명·제공 여부는 실제 반입 패키지로 검증한다. EL9 release를 EL8·Ubuntu·Amazon 또는 미확인 ARM 패키지에 복사하지 않는다.
+공통 버전 해석 회귀 검증은 bash tests/version_policy_test.sh로 실행한다. 임시 텍스트 metadata fixture와 읽기 전용 plan만 사용하며 실제 설치·서명 검증 테스트는 아니다.
 
 ## 고정 파일 위치와 검증값
 
@@ -136,12 +182,11 @@ sha256sum SHA256SUMS
 마지막 64자리 값을 별도 신뢰 경로로 승인한 뒤 config/agent/<플랫폼>.manifest.sha256에 해시 한 줄로 기록한다. 해당 파일은 받은 번들 자체와 별도로 승인·관리한다.
 번들과 함께 받은 검증되지 않은 목록을 그대로 신뢰하지 않는다. 이는 자체 생성한 해시만으로 공식 출처를 증명한다는 뜻이 아니다.
 
-표의 `<…>`는 설명용 자리표시자이며 그대로 입력하면 안 된다. 예시 버전도 실제 반입 패키지와 대조한다. 아직 확인하지 않은 노드 CA 지문·버전은 JSON의 null을 유지한다. 패키지 서명 지문·번들 해시는 아래 별도 승인 기록에서 관리한다.
+표의 `<…>`는 설명용 자리표시자이며 그대로 입력하면 안 된다. 예시 버전도 실제 반입 패키지와 대조한다. 아직 확인하지 않은 노드 CA 지문은 JSON의 null을 유지하고, 미확정 패키지 release는 공통 버전 정책과 승인된 반입 파일로 확인한다. 패키지 서명 지문·번들 해시는 아래 별도 승인 기록에서 관리한다.
 
 | Agent 입력 | 내용 | 예시 |
 | --- | --- | --- |
 | os | 실제 OS·버전·CPU. x86_64/aarch64 입력이며 DEB 내부 arch는 amd64/arm64 | `{"id":"ubuntu","version":"24.04","architecture":"x86_64"}` |
-| package_versions.openvox-agent | 반입 패키지의 정확한 VERSION-RELEASE. AL2는 8.33.0, 나머지는 9.4.0 기준 | `"9.4.0-<실제 패키지 RELEASE>"` — DEB/RPM 조회 결과 사용 |
 | puppet_fqdn | Agent가 Catalog를 요청할 서버 이름. 현재 foreman.zootopia.test.internal, 기본8140 | `"foreman.zootopia.test.internal"` |
 | ca_fqdn / ca_port | CA 접속 이름·외부 포트. 현재 같은 공통 DNS / 28140 | `"foreman.zootopia.test.internal"` / `28140` |
 | certname | 대상 Agent마다 다른 고유 신원. Foreman 등록 호스트 이름과 일치시키며 Server1 certname을 복사하지 않음 | `"aws-dev-node-001.test.internal"` — 대상마다 다르게 지정 |
@@ -200,7 +245,7 @@ bash bootstrap/agent/config.sh --config bootstrap/config/agent/rocky-9-x86_64.js
 각 계획을 검토하고 해당 단계의 조건을 충족한 뒤 각각 --apply를 붙인다. 설정 계획은 OpenVox의 Ruby 런타임이 설치된 뒤 실행할 수 있다.
 --config 파일 경로는 실행 위치 기준이다. 공개키·패키지·승인 기록은 아래 고정 위치에서 찾는다. 선택한 JSON의 OS·버전·아키텍처로 Agent 번들 경로를 결정하므로 JSON 위치나 현재 작업 폴더에 따라 바뀌지 않는다.
 
-플랫폼 JSON은 환경/노드별 설정의 기본 입력으로 사용한다. 배포 시 해당 파일의 사본에 고유 certname, 실제 코드 환경, 내장 CA 지문, 정확한 Agent 전체 버전을 채운다. 번들 manifest 해시는 플랫폼별 승인 기록 파일에 별도로 작성한다. 여러 노드에 같은 certname을 재사용하지 않는다.
+플랫폼 JSON은 환경/노드별 설정의 기본 입력으로 사용한다. 배포 시 해당 파일의 사본에 고유 certname, 실제 코드 환경, 내장 CA 지문을 채운다. Agent 버전은 공통 version.json의 해당 플랫폼 항목에서 관리한다. 번들 manifest 해시는 플랫폼별 승인 기록 파일에 별도로 작성한다. 여러 노드에 같은 certname을 재사용하지 않는다.
 현재는 파일 선택과 입력 작성이 수동이며 user-data가 OS를 자동 감지하거나 여러 설정을 병합하는 기능은 추가하지 않았다. null은 미확정 값으로 유지하며 잘못된 값으로 설치 차단을 우회하지 않는다.
 
 ## 중앙 파라미터와 이전 구성
@@ -220,7 +265,7 @@ user-data/register-call.sh는 호출 방식이다. 설치와 API 등록·Agent �
 
 ## Rocky 9 x86_64와 반입 RPM 저장소
 
-관리 서버 RPM·GPG 키·정확한 버전은 설치 시작 안내의 표와 config/server/server_active.json으로 관리한다.
+관리 서버 RPM·GPG 키는 설치 시작 안내를 따르고, 정확한 버전/정책은 config/version.json으로 관리한다.
 PostgreSQL16 AppStream/module 충돌은 사전에 검토한다. installer가 볼 활성 repo도 승인된 내부/반입 저장소로 제한한다.
 외부 제품 repo 템플릿과 managed mode는 제거했다. 받은 release RPM을 등록해 외부 다운로드로 전환하지 않는다.
 

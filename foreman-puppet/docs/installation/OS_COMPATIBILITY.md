@@ -138,3 +138,5 @@ Foreman 공식 패키지 설치 경로에 맞춘 결정이며 대상 Agent의 x8
 다운로드 목록과 별도로 `bootstrap/config/agent/`에 Ubuntu20/22/24/26·Rocky8/9·Amazon2/2023 × x86_64/aarch64의 16개 JSON 입력을 준비한다.
 Ubuntu20 두 파일은 지원·버전 확인 TODO로 실제 설치기는 계속 거부한다. Ubuntu26 두 파일은 기존 설치기 입력을 보존한 것으로 위 14개 다운로드 요구 목록에 자동으로 추가한 것은 아니다.
 실제 배포 시 파일 선택·필수 입력·실행 방법은 [플랫폼별 Agent JSON 선택](../../bootstrap/REFERENCE.md#플랫폼별-agent-json-선택)을 따른다.
+
+서버·모든 Agent 조합의 버전 기준은 [config/version.json](../../bootstrap/config/version.json) 한 곳에서 관리한다. 플랫폼별 JSON은 OS·CPU·접속·신원만 담는다. Ubuntu20 미확정과 AL2 Agent8 예외도 공통 파일에 기록한다.

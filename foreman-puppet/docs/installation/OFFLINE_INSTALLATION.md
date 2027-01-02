@@ -43,18 +43,18 @@ RPM 목록에는 내부 패키지명이 포함될 수 있으므로 보고서는 
 ### PostgreSQL 반입 선택
 
 이번 로컬 DB는 **Rocky 9 AppStream의 PostgreSQL 16**으로 선택한다. 패키지명은 `postgresql-server`이며 PGDG의 `postgresql16-server`와 혼용하지 않는다.
-정확한 16.x patch와 RPM release는 승인된 AppStream metadata에서 선택한다. 현재 작성 환경의 공식 Rocky 저장소 조회는 HTTP 403으로 차단돼 전체 버전을 확인하지 못했으므로 server.json의 해당 핀은 null로 유지한다. 확인되지 않은 release를 추정해 입력하지 않는다.
+사용자가 확인한 공식 패키지는 [postgresql-server-16.16-1.module+el9.9.0+40523+330be0f8.x86_64.rpm](https://download.rockylinux.org/pub/rocky/9/AppStream/x86_64/os/Packages/p/postgresql-server-16.16-1.module%2Bel9.9.0%2B40523%2B330be0f8.x86_64.rpm)이다. 공통 bootstrap/config/version.json에 `16.16-1.module+el9.9.0+40523+330be0f8`을 고정했다. 이 링크 확인은 서명·의존성·실제 설치 검증을 뜻하지 않는다. **el9.9.0 모듈 빌드**이므로 대상 Rocky의 실제 세부 버전과 승인 AppStream/module metadata의 호환성을 먼저 확인한다.
 
 내부 서버와 같은 Rocky 9 세부 버전·x86_64의 **별도 다운로드 VM/컨테이너**에서, 승인된 Rocky BaseOS/AppStream만 활성화하고 아래 순서로 후보를 확인한다. dnf-plugins-core가 준비돼 있어야 한다.
 
 ```sh
 sudo dnf module enable postgresql:16
 dnf repoquery --latest-limit=1 --qf '%{name} %{version}-%{release} %{arch}' postgresql-server
-dnf download --resolve --alldeps --destdir ./postgresql16-rpms postgresql-server
+dnf download --resolve --alldeps --destdir ./postgresql16-rpms 'postgresql-server-16.16-1.module+el9.9.0+40523+330be0f8.x86_64'
 ```
 
 module enable은 다운로드 환경의 설정을 변경한다. 기존 DB가 있는 관리 서버에서 무작정 실행하는 절차가 아니다.
-조회·다운로드 시점이 달라지면 받은 RPM을 최종 기준으로 대조한다. 해당 폴더에서 다음으로 실제 VERSION-RELEASE를 확인하고 server.json의 package_versions.postgresql-server에 입력한다.
+조회·다운로드 시점이 달라지면 받은 RPM을 최종 기준으로 대조한다. 해당 폴더에서 다음으로 실제 VERSION-RELEASE를 확인하고 공통 config/version.json의 고정값과 대조한다. 서버 RPM 한 개만으로는 충분하지 않으며 postgresql 본체·라이브러리 등 필요한 의존성을 다운로드 환경의 DNF로 함께 해결한다.
 
 ```sh
 rpm -qp --qf '%{NAME} %{VERSION}-%{RELEASE} %{ARCH}\n' ./postgresql16-rpms/postgresql-server-*.rpm
@@ -107,3 +107,11 @@ bundle-rocky9-x86_64/
 우선 플랫폼 보고서와 외부 다운로드용 Rocky x86_64 VM 준비 여부를 확인한다.
 그다음 공식 패키지 지원 표와 정확한 다운로드 버전을 확정하고 기존 저장소 모드로 실제 설치를 검증한다.
 실제 RPM 다운로드·서명 검증·설치 테스트는 아직 수행하지 않았다.
+
+## PostgreSQL 16.16 다운로드 기준과 미확인 항목
+
+2027-01-02 확인 기준, 공식 PostgreSQL Git 저장소의 최신 정식 16.x 태그는 REL_16_16이며 릴리스 노트에 2026-11-12 공개일과 보안 수정 사항이 기록돼 있다. 로컬 다운로드 목표를 16.16으로 정한다.
+사용자가 공식 Rocky AppStream의 해당 RPM 링크를 확인했다. 이는 모든 CVE가 없거나 설치가 검증됐다는 보장은 아니다. 서명된 공급자 패키지·의존성·errata·전체 VERSION-RELEASE를 별도 확인해야 한다. AppStream16.16이 없으면 임의의 EL/PGDG 패키지로 대체하지 말고 지원되는 공급원/설치 경로를 다시 결정한다.
+별도 Rocky9 x86_64 다운로드 환경에서 postgresql:16 stream을 선택한 뒤 repoquery 결과에 실제 16.16이 있는지 확인하고 위 버전 지정 명령을 실행한다. 본체와 의존성·module metadata·서명/해시 검증까지 완료한다.
+Aurora는 별도 릴리스 일정이다. 서울16.16/db.serverless 생성 가능 여부는 미확인이며 로컬 RPM 선택만으로 Aurora 목표가 확정되지는 않는다.
+근거: [공식 16.16 릴리스 소스](https://github.com/postgres/postgres/blob/REL_16_16/doc/src/sgml/release-16.sgml).

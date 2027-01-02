@@ -16,6 +16,9 @@ done
 [[ -f $input ]] || { echo "Agent input not found: $input" >&2; exit 1; }
 command -v jq >/dev/null || { echo 'jq is required' >&2; exit 1; }
 jq -e 'type == "object"' "$input" >/dev/null
+source "$root/lib/package-version.sh"
+version_file=$root/config/version.json
+jq -e '.agent | type == "object"' "$version_file" >/dev/null
 get() { jq -r "$1 // empty" "$input"; }
 errors=(); error() { errors+=("$1"); }
 path() {
@@ -28,10 +31,14 @@ path() {
 os=$(get .os.id); version=$(get .os.version); arch=$(get .os.architecture)
 case $os/$version in ubuntu/22.04|ubuntu/24.04|ubuntu/26.04|rocky/8|rocky/9|amzn/2|amzn/2023) ;; *) error 'Unsupported Agent OS/version';; esac
 [[ $arch == x86_64 || $arch == aarch64 ]] || error 'Unsupported Agent architecture'
-pin=$(get '.package_versions["openvox-agent"]')
-baseline_key=openvox-agent; [[ $os/$version != amzn/2 ]] || baseline_key=amazon2-agent
-baseline=$(jq -r --arg key "$baseline_key" '.[$key]' "$root/config/versions.json")
-[[ $pin =~ ^[A-Za-z0-9.+:~_-]+$ && ( $pin == "$baseline" || $pin == "$baseline-"* ) ]] || error "Set exact openvox-agent version based on $baseline"
+pin=''
+policy=$(jq -r --arg platform "$os-$version-$arch" '.agent[$platform] // empty' "$version_file")
+version_policy_valid "$policy" || error 'Set the supported Agent platform version in config/version.json'
+requested=$(get '.package_versions["openvox-agent"]')
+if [[ -n $requested ]]; then
+  version_matches "$policy" "$requested" || error 'Legacy Agent version conflicts with config/version.json'
+  policy=$requested
+fi
 # Select artifacts from the declared OS/CPU, not the caller's current directory.
 platform=$os-$version-$arch
 bundle_path=$(get .packages.path)
@@ -89,6 +96,10 @@ done
 }
 if ((${#errors[@]}==0)); then
   if ! verify_bundle; then error 'Imported bundle verification failed'; fi
+fi
+# Resolve broad product versions only after the approved bundle hash was verified.
+if ((${#errors[@]}==0)); then
+  if ! pin=$(version_resolve "$policy" openvox-agent "$bundle" "$ext"); then error 'Cannot resolve exact Agent version from version.json and the approved bundle'; fi
 fi
 unresolved='[]'; for issue in "${errors[@]}"; do unresolved=$(jq -c --arg issue "$issue" '. + [$issue]' <<<"$unresolved"); done
 if ! $apply; then

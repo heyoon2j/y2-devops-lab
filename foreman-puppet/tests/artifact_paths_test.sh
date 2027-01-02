@@ -9,7 +9,7 @@ mkdir -p "$root"/{lib,agent,server,config/keys,config/agent,config/server/packag
 cp "$project"/bootstrap/lib/*.sh "$root/lib/"
 cp "$project"/bootstrap/agent/{install,config}.sh "$root/agent/"
 cp "$project"/bootstrap/server/{repo,openvox-install,foreman-install}.sh "$root/server/"
-cp "$project"/bootstrap/config/versions.json "$root/config/"
+cp "$project"/bootstrap/config/version.json "$root/config/"
 cp "$project"/bootstrap/config/server/server_{active,standby}.json "$root/config/server/"
 cp "$project"/bootstrap/config/server/package-lists/*.json "$root/config/server/package-lists/"
 printf 'plan fixture only; never a public key\n' > "$root/config/keys/foreman.pub"
@@ -33,8 +33,9 @@ count=0
 for input in "$project"/bootstrap/config/agent/*.json; do
   platform=${input##*/}; platform=${platform%.json}
   os=$(jq -r '.os.id' "$input"); version=$(jq -r '.os.version' "$input")
-  baseline=9.4.0; [[ $os/$version != amzn/2 ]] || baseline=8.33.0
-  jq --arg pin "$baseline-1" '.package_versions["openvox-agent"]=$pin' "$input" > "$root/config/input.json"
+  baseline=$(jq -r --arg platform "$platform" '.agent[$platform] // "9.4.0"' "$root/config/version.json")
+  pin=$baseline; [[ $pin == *-* ]] || pin=$pin-1
+  jq --arg pin "$pin" '.package_versions["openvox-agent"]=$pin' "$input" > "$root/config/input.json"
   bundle=$root/packages/agent/$platform
   mkdir -p "$bundle"
   ext=rpm; [[ $os != ubuntu ]] || ext=deb

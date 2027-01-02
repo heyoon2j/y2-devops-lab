@@ -113,6 +113,15 @@ software:
 database:
   placement: local
   name: foreman
+  migration_target:
+    engine: aurora-postgresql
+    deployment: aurora_serverless_v2
+    region: ap-northeast-2
+    instance_class: db.serverless
+    engine_mode: provisioned
+    postgresql_major: 16
+    engine_version: null # Confirm orderable engine versions in the target region before migration.
+    status: planning_only_region_minor_and_foreman_integration_unverified
   # Keep credentials and certificate private keys out of this file and Git.
 pki:
   foreman_web_trust: acm_listener_chain

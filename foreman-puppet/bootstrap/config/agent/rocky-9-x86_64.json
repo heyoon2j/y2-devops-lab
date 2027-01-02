@@ -8,9 +8,6 @@
   "ca_fqdn": "foreman.zootopia.test.internal",
   "certname": null,
   "puppet_environment": "development",
-  "package_versions": {
-    "openvox-agent": "9.4.0-1.el9"
-  },
   "puppet_ca_fingerprint": null,
   "ca_port": 28140
 }

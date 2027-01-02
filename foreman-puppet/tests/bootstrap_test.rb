@@ -12,6 +12,11 @@ def check(value, message)
   raise message unless value
 end
 
+def fixture_version(policy)
+  return '16.4-1.el9' if policy == '16.*'
+  policy.include?('-') ? policy : policy + '-1'
+end
+
 def fixture(agent: false)
   cfg = JSON.parse(File.read(File.join(FIXTURES, agent ? 'agent.json' : 'server-rocky9.json')))
   cfg.merge!('host_fqdn' => 'mgmt.dev.internal', 'puppet_certname' => 'mgmt.dev.internal',
@@ -23,8 +28,11 @@ def fixture(agent: false)
     cfg['tls'] = { 'ca_cert' => '/opt/pki/ca.pem', 'host_cert' => '/opt/pki/server.pem', 'host_key' => '/opt/pki/server.key' }
     cfg['repository_keys']['foreman'] = 'A' * 40
   end
-  baseline = JSON.parse(File.read(File.join(ROOT, 'config/versions.json')))
-  cfg['package_versions'].keys.each { |name| cfg['package_versions'][name] = baseline.fetch(name, '16.0') + '-1' }
+  policies = JSON.parse(File.read(File.join(ROOT, 'config/version.json')))
+  cfg['package_versions'].keys.each do |name|
+    policy = agent ? policies['agent']['ubuntu-24.04-x86_64'] : policies['server'].fetch(name)
+    cfg['package_versions'][name] = fixture_version(policy)
+  end
   cfg
 end
 
@@ -153,11 +161,8 @@ Dir.mktmpdir('repo-test-', File.join(ROOT, 'packages')) do |dir|
     _, _, status = run.call(bad, true)
     check(!status.success?, 'Invalid apply was not blocked')
   end
-  baseline = JSON.parse(File.read(File.join(ROOT, 'config/versions.json')))
-  cfg['package_versions'].keys.each do |name|
-    key = name == 'rubygem-foreman_puppet' ? 'foreman-puppet-plugin' : name
-    cfg['package_versions'][name] = baseline.fetch(key, '16.0') + '-1.el9'
-  end
+  baseline = JSON.parse(File.read(File.join(ROOT, 'config/version.json'))).fetch('server')
+  cfg['package_versions'].keys.each { |name| cfg['package_versions'][name] = fixture_version(baseline.fetch(name)) }
   # Copy only executable sources to exercise default config/server/server_active.json from another cwd.
   Dir.mktmpdir do |isolated|
     %w[server lib config].each { |name| FileUtils.cp_r(File.join(ROOT, name), isolated) }
@@ -189,7 +194,7 @@ rocky = fixture
 rocky['os'] = { 'id' => 'rocky', 'version' => '9', 'architecture' => 'x86_64' }
 rocky['package_versions'].delete('ruby-foreman-puppet')
 rocky['package_versions'].delete('postgresql-16')
-rocky['package_versions'].merge!('rubygem-foreman_puppet' => '10.0.0-1.el9', 'postgresql-server' => '16.4-1.el9')
+rocky['package_versions'].merge!('rubygem-foreman_puppet' => '11.2.1-1.fm5_0.el9', 'postgresql-server' => '16.16-1.module+el9.9.0+40523+330be0f8')
 rocky['repositories'] = { 'mode' => 'existing', 'enabled_ids' => %w[baseos appstream imported-products] }
 rocky['repository_key_files'] = { 'foreman' => '/opt/import/foreman.asc', 'openvox' => '/opt/import/openvox.asc' }
 %w[foreman-config openvox-config ca-init].each do |action|
@@ -220,8 +225,8 @@ Dir.mktmpdir do |dir|
       manifest = File.join(bundle, 'SHA256SUMS')
       File.write(manifest, "#{Digest::SHA256.file(file).hexdigest}  #{name}\n")
       cfg = fixture(agent: true); cfg['os'] = { 'id' => os, 'version' => version, 'architecture' => arch }
-      expected = os == 'amzn' && version == '2' ? '8.33.0' : '9.4.0'
-      cfg['package_versions']['openvox-agent'] = expected + '-1'
+      expected = JSON.parse(File.read(File.join(ROOT, 'config/version.json'))).fetch('agent').fetch("#{os}-#{version}-#{arch}")
+      cfg['package_versions']['openvox-agent'] = fixture_version(expected)
       cfg['packages'] = { 'path' => bundle, 'manifest_sha256' => Digest::SHA256.file(manifest).hexdigest }
       key = File.join(dir, 'openvox.asc'); File.write(key, 'plan fixture only')
       cfg['repository_key_files'] = { 'openvox' => key }

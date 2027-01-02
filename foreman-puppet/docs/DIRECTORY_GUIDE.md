@@ -21,7 +21,7 @@ foreman-puppet/
 │   │   ├── install.sh                # 반입 RPM/DEB·의존성만 설치
 │   │   └── config.sh                 # puppet.conf 작성·인증서 등록 안내
 │   ├── config/                       # 설정값·설정 원본
-│   │   ├── versions.json             # 공통 제품 버전 기준
+│   │   ├── version.json             # 공통 제품 버전 기준
 │   │   ├── keys/                     # ★ GPG 공개키와 승인 주 지문
 │   │   ├── server/                   # 관리 서버 전용 설정
 │   │   │   ├── server_active.json    # ★ 최초 CA 활성 설치 입력 (기본)
@@ -87,7 +87,7 @@ foreman-puppet/
 | 서버의 Role·팀·환경 변경 | Foreman Hostgroup/호스트 설정 |
 | 계속 유지할 SSH·패키지·서비스 값 변경 | data/ |
 | 새로운 관리 기능 구현 | site-modules/profile/ 후 필요한 Role에서 선택 |
-| 설치할 패키지 이름 추가 | bootstrap/config/server/package-lists/ 및 server.json의 버전 |
+| 설치할 패키지 이름 추가 | bootstrap/config/server/package-lists/ 및 bootstrap/config/version.json |
 
 ## 두 가지 실행 흐름
 

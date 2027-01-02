@@ -23,17 +23,17 @@ PostgreSQL만 내부 조회 가능하다고 확인했으며 **16.x 제공 여부
 | `rubygem-foreman_puppet` | Foreman Puppet 플러그인 | **11.2.1-1.fm5_0.el9** — 사용자가 반입 버전 확인 | 외부 다운로드·반입 |
 | `openvox-server` | Catalog 생성·Agent 통신·내장 CA | **9.2.0-1.el9** — 사용자가 반입 버전 확인 | 외부 다운로드·반입 |
 | `openvox-agent` | 관리 서버 런타임·Agent | **9.4.0-1.el9** — 관리 서버 반입 버전 확인 | 외부 다운로드·반입 |
-| `postgresql-server` | 로컬 DB | **16.x AppStream** — patch/release 미확정 | 내부 저장소 조회 가능, 16.x 여부 확인 필요 |
+| `postgresql-server` | 로컬 DB → 추후 Aurora PostgreSQL Serverless v2 | `16.16-1.module+el9.9.0+40523+330be0f8` — 사용자가 공식 Rocky RPM 링크 확인. 서명·의존성·실제 설치는 별도 검증 | Rocky9 AppStream의 승인한 16.x·의존성·module metadata 준비 |
 | `java-21-openjdk-headless` | OpenVox Server용 Java 런타임 | **21 LTS, 최소 21.0.13 이상** — 실제 RPM release 미확정 | Rocky 9 x86_64 RPM·의존성 반입 또는 승인 내부 repo |
 
 이름의 `_`와 `-`를 그대로 사용한다. `foreman_puppet`은 플러그인 이름이며 위 표는 RPM 이름이다.
 Ubuntu의 `ruby-foreman-puppet`·`postgresql-16`, PGDG의 `postgresql16-server`와 혼용하지 않는다.
 installer·Proxy의 5.0.1-1.el9.noarch RPM은 [공식 목록](https://yum.theforeman.org/latest/el9/x86_64/)에서 확인한 값이다.
 플러그인은 [Foreman 5.0 공식 패키징 정의](https://github.com/theforeman/foreman-packaging/blob/rpm/5.0/packages/plugins/rubygem-foreman_puppet/rubygem-foreman_puppet.spec)의 **11.2.1 / Foreman >= 5.0**을 반영했다. 이전 10.1.3 후보를 대체한다. 배포 RPM의 전체 release·서명·실기 통합은 별도 확인한다.
-사용자가 확인한 Foreman·OpenVox Server·플러그인의 전체 RPM 버전은 server.json에 반영했다. 남은 DB patch/release는 실제 받은 파일/승인 저장소에서 확인해 입력의 핀을 채운다.
-입력 JSON의 package_versions에는 위 표의 축약 숫자가 아니라 받은 RPM의 정확한 VERSION-RELEASE를 적는다.
-입력 예제의 null은 실제 반입 파일로 채우기 위한 자리이며 버전 자동 선택을 뜻하지 않는다. Java는 현재 JSON의 package_versions에 넣지 않고 아래 별도 DNF 단계에서 검증·설치한다. 설치 실행기가 Java 버전을 자동 고정하지 않는다.
-저장소의 최신 후보로 버전을 자동 변경하지 않는다. 제품 목록과 버전은 확인 후 입력 JSON에 관리자가 지정한다.
+버전 기준은 **bootstrap/config/version.json 한 곳**에서 관리한다. Active/Standby·플랫폼별 Agent JSON에는 package_versions를 작성하지 않는다.
+server에는 확인된 전체 RPM 버전을, agent에는 16개 OS/CPU 조합별 제품 버전 또는 전체 버전을 기록했다. PostgreSQL은 server.postgresql-server의 정확한 VERSION-RELEASE와 database의 로컬/RDS major16을 사용한다.
+전체 VERSION-RELEASE는 그대로 고정한다. 9.4.0 같은 제품 버전이나 16.* 정책은 승인된 반입 번들에서 해당 패키지 하나의 실제 전체 버전을 읽어 설치 명령에 고정한다. 없거나 여러 후보면 중단하며 인터넷 최신 버전을 자동 선택하지 않는다.
+Java의 21 LTS·최소21.0.13 기준도 version.json에 기록했다. Java 선택·설치·JAVA_BIN 확인은 여전히 아래 별도 수동 단계다. 정책 파일만 바꾼다고 실행 중 JVM이 교체되지 않는다.
 
 관리 서버에도 **openvox-agent 패키지가 필요하다**. 현재 설치기는 패키지에 포함된 `/opt/puppetlabs/puppet/bin/ruby`로 CA·설정을 처리하며 OpenVox 설정의 client_package도 openvox-agent다. 서버의 Agent 데몬을 정기 실행할지는 별도 운영 결정이다. 따라서 server.json과 서버 패키지 목록에서 openvox-agent를 제거하지 않는다.
 
@@ -60,7 +60,7 @@ foreman-puppet/                         # 전체를 서버의 /opt/foreman-puppe
     │   │   ├── server_standby.json    # CA 비활성·후속 HA 준비용
     │   │   └── package-lists/         # 관리 서버 설치 패키지 이름
     │   ├── agent/                     # OS·버전·CPU별 Agent JSON
-    │   └── versions.json              # 공통 제품 버전 기준
+    │   └── version.json              # 공통 제품 버전 기준
     ├── lib/                           # 실행기 내부 구현
     └── packages/                      # 다운로드한 설치 재료 — README 외 Git 제외
         ├── rpm/                       # 관리 서버 RPM·의존성 + repodata/
@@ -151,7 +151,7 @@ chmod 600 bootstrap/config/server/server_active.json
 | foreman_fqdn·foreman_service_fqdn·puppet_fqdn·ca_fqdn | 공통 foreman.zootopia.test.internal 사용. 경로는 NLB listener/TG로 분리 |
 | ca_port | 28140 — NLB CA listener. backend는8140 유지 |
 | repositories | mode=existing, local_id=foreman-import 유지. enabled_ids에 이 ID와 승인 OS/DB repo ID 입력. RPM 위치는 bootstrap/packages/rpm으로 자동 선택 |
-| package_versions | 각 RPM의 정확한 VERSION-RELEASE. 플러그인은 rubygem-foreman_puppet 키 사용 |
+| 패키지 버전 | 이 파일에 쓰지 않음. config/version.json의 server/agent/database에서 관리 |
 | service_tls_paths | 실제 적용되는 내부 인증서 사본 디렉터리. 기본 foreman_directory=/etc/pki/tls, proxy_directory=/etc/foreman-proxy |
 | directory_reference | 참고용 서비스별 Linux 기본 경로. 스크립트가 읽지 않으며 수정해도 설치 경로를 바꾸지 않음 |
 | ca_mode | 두 파일 모두 내장 CA 방식의 기존 선택값 internal_primary 유지 |
@@ -279,3 +279,8 @@ Server1용 ca-init/configure를 CA2 승격에 그대로 재실행하지 않는�
 파일 이름이 아닌 ca_enabled Boolean으로 CA 역할을 정한다. ca_mode는 내장 CA 방식의 기존 선택값을 유지한다.
 Standby ca-init와 전체 configure --apply는 차단한다. 현재 생성 설정의 DB는 여전히 로컬 DB이므로 Standby에 그대로 적용해 두 DB를 만들지 않는다. RDS·EFS/공유 leaf·CA 비활성 서비스 전환을 구현/검증한 뒤 HA 설치를 진행한다.
 공유 인증서 SAN에 실제 두 서버 이름을 포함해야 하며 단일 Active/fencing·TG 전환은 별도 절차다. [설정 구조 안내](config/README.md)를 따른다.
+
+## 버전 기준 파일
+
+[config/version.json](config/version.json)이 서버·Agent·PostgreSQL/RDS·Java의 공통 버전 기준이다. 상세 구조와 해석은 [공통 버전 관리](REFERENCE.md#공통-버전-관리)를 따른다.
+PostgreSQL은 로컬과 RDS를 major16으로 맞추고, 실제 이전 시 대상 리전에서 제공되는 16.x minor가 원본보다 오래되지 않도록 확인한다. PostgreSQL 설치와 DB 이전을 동시에 major 업그레이드 작업으로 만들지 않는다.

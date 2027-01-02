@@ -9,7 +9,7 @@
 | 단계 | 개발 | 운영 | 완료 기준 |
 | --- | --- | --- | --- |
 | 1. 최초 구축 | 내부 NLB + Server1 + 로컬 PostgreSQL 16 | 별도 내부 NLB + Server1 + 별도 로컬 PostgreSQL 16 | 등록·ENC·Facts·Catalog·Report·멱등성·제외·백업 검증 |
-| 2. DB 분리 | NLB + Server1 + 개발 RDS PostgreSQL 16 | 운영 NLB + Server1 + 운영 RDS PostgreSQL 16 | 일관된 DB 이전·접속 전환·백업/PITR·복구 검증 |
+| 2. DB 분리 | NLB + Server1 + 개발 Aurora PostgreSQL Serverless v2 (16 계열) | 운영 NLB + Server1 + 운영 Aurora PostgreSQL Serverless v2 (16 계열) | 일관된 DB 이전·접속 전환·백업/PITR·복구 검증 |
 | 3. 서버 이중화 | 기존 NLB + 다른 AZ의 Server1/2 + 개발 RDS | 기존 운영 NLB + 다른 AZ의 Server1/2 + 운영 RDS | 코드/비밀값 일치·N-1·DB 전환·CA 복구 검증 |
 
 Server1/2에는 Foreman·Puppet 플러그인·Smart Proxy·OpenVox Server를 공동 배치한다.
@@ -56,7 +56,7 @@ NLB를 처음부터 두되 Target Group에는 Server1 한 대만 등록한다. L
 | foreman.zootopia.test.internal:7443 | 같은 NLB TCP 7443, Server1 | 유지 | Foreman 서비스 TG에 Server2 추가 |
 | foreman.zootopia.test.internal:8140 | 개발 NLB 8140, Server1 | 유지 | Server2를 같은 TG에 추가 |
 | 공통 서비스 DNS:28140 | CA TG → Server1:8140 | 유지 | 수동 승계·검증 후 CA TG 대상만 전환 |
-| Foreman DB 연결 | 로컬 PostgreSQL | RDS 쓰기 endpoint | 같은 환경의 두 Foreman이 같은 RDS 사용 |
+| Foreman DB 연결 | 로컬 PostgreSQL | Aurora 클러스터 writer endpoint | 같은 환경의 두 Foreman이 같은 Aurora 클러스터 사용 |
 | Puppet 코드 | 검증 commit | 동일 commit 유지 | 두 Compiler에 동일 commit 배포 |
 
 운영은 별도 운영용 이름을 사용한다. 실제 FQDN·SAN·certname은 설치 전 확정한다.
@@ -74,25 +74,24 @@ NLB를 처음부터 두되 Target Group에는 Server1 한 대만 등록한다. L
 
 ## DB 엔진 권장안
 
-**로컬은 PostgreSQL 16, 이전 대상은 Amazon RDS for PostgreSQL 16**을 권장한다.
-PostgreSQL 16은 기존 Ubuntu 설치 예제의 선택이다. 실제 Rocky 9 x86_64에서는 저장소·패키지명·의존성을 검증한 뒤 설치 입력을 변경한다.
-MySQL/MariaDB 또는 Aurora 전환을 이번 범위에 추가하지 않는다.
+**로컬은 Rocky9 AppStream PostgreSQL 16, 이전 대상은 서울(ap-northeast-2)의 Aurora PostgreSQL Serverless v2 16 계열**로 계획한다. 기존 일반 RDS for PostgreSQL 이전 후보를 대체한다.
+공통 version.json의 database.rds_engine은 aurora-postgresql, instance class는 db.serverless다. Serverless v2의 클러스터 engine mode는 provisioned이며 Serverless v1의 serverless 모드와 혼용하지 않는다.
 
-설치 시 보안 수정이 반영된 16.x 패키지 revision을 확인하고 이전 시 선택 리전에 제공되는 RDS 16.x를
-대조한다. 로컬과 RDS의 패치 번호가 반드시 같아야 하는 것은 아니지만 dump/restore 도구 호환성,
-encoding·locale·collation·extension·권한을 시험한다. DB 이전과 major 업그레이드를 동시에 진행하지 않는다.
-RDS 서비스에 제공된다는 사실만으로 Foreman 연동 검증을 대신하지 않는다.
-운영 RDS는 Multi-AZ를 권장하며 개발은 복구/장애 시험 요구와 비용을 기준으로 결정한다.
+PostgreSQL16 계열은 Aurora Serverless v2 대상이지만, **현재 서울 리전에서 주문 가능한 정확한 minor는 아직 조회하지 못했다.** 아래 AWS API 결과로 확정하며 rds_minor를 null로 유지한다. region/engine/class를 기록한 것이 AWS 생성이나 가용 버전 실측을 뜻하지 않는다.
+공통 server.postgresql-server=`16.16-1.module+el9.9.0+40523+330be0f8`는 사용자가 공식 링크로 확인한 전체 VERSION-RELEASE 고정값이다. 로컬과 Aurora는 같은 major를 유지하고 대상 엔진 버전·pg_dump/pg_restore·extension·encoding/locale/collation·권한·TLS·Foreman5.0.1 연동을 실제로 시험한다.
+Aurora의 PostgreSQL 호환 버전이나 AWS 서비스 제공 여부만으로 Foreman의 공식 지원·실기 통합을 보장하지 않는다. DB 이전과 major 업그레이드는 분리한다.
 
-근거: [Ubuntu Noble PostgreSQL](https://packages.ubuntu.com/noble/postgresql),
-[Foreman 5.0 설치 경로](https://docs.theforeman.org/5.0/Quickstart/index-foreman-deb.html),
-[RDS PostgreSQL 버전](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/PostgreSQL.Concepts.General.DBVersions.html).
+Aurora의 클러스터 스토리지 복제와 DB 인스턴스 장애 전환은 구분한다. 운영은 다른 AZ의 reader와 writer 전환을 검토하고 endpoint·ACU 범위·연결 풀·장애/부하 시험을 별도 확정한다. 일반 RDS Multi-AZ DB instance의 Primary/Standby 모델을 그대로 적용하지 않는다.
+MySQL 호환 Aurora나 실제 DB 구축 자동화는 이 단계에 추가하지 않는다.
+
+참고: [Aurora Serverless v2 지원 조건](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2.requirements.html),
+[인스턴스 생성 가능 옵션 조회](https://docs.aws.amazon.com/cli/latest/reference/rds/describe-orderable-db-instance-options.html).
 
 ## 2단계: Local DB → RDS (Server1 유지)
 
 DB 이전과 Foreman/엔진 버전 변경을 분리한다. 다음은 체크리스트이며 자동 마이그레이션 스크립트가 아니다.
 
-1. 동일 환경용 RDS 16.x의 private 접근·SG·TLS·사용자/권한·extension·백업/PITR·연결 풀을 준비한다.
+1. 서울 리전의 동일 환경용 Aurora PostgreSQL Serverless v2 16.x 클러스터와 db.serverless writer를 준비한다. private 접근·SG·TLS·권한·extension·백업/PITR·ACU 범위·연결 풀을 검증한다.
    로컬/대상 버전에 맞는 pg_dump/pg_restore로 먼저 시험 복원한다.
 2. DB뿐 아니라 Foreman 암호화 키·세션 비밀값·설정·코드 commit·인증서·CA 상태를 백업한다.
 3. 최종 이전 중 웹/API/등록·ENC·Facts/Report·백그라운드 작업 등 DB 쓰기를 멈추고 차단을 확인한다.
@@ -118,7 +117,7 @@ RDS에 새 쓰기를 받기 전에는 검증 실패 시 기존 로컬 DB로 복�
    기존 CA 차단 → CA2 SSH 스크립트의 상태 확인·활성화·직접 API 검증 → CA TG 전환(API/콘솔)을
    [장애 대응](../operations/FAILURE_RUNBOOK.md)에 따라 리허설한다. EFS가 정상이면 백업을 덮어쓰지 않고 기존 상태를 승계하며, 손상 시에만 검증한 백업 복구 절차로 분기한다. 두 CA 동시 발급이나 자동 HA를 가정하지 않는다.
 6. EC2 한 대 중단·N-1 부하·DB 복원/장애 전환·CA 장애·신규 등록을 시험한다.
-   RDS Single-AZ면 DB 단일 장애점이 남는다. CA 복구 시간·RPO도 별도로 기록한다.
+   Aurora writer만 한 대라면 장애 시 대체 reader를 사용한 빠른 전환 구성이 없으므로 DB compute 장애 복구도 별도로 시험한다. CA 복구 시간·RPO도 별도로 기록한다.
 
 ## 후속 고도화: API Gateway + Lambda 인증·등록
 
@@ -141,3 +140,29 @@ Autoscaling도 고도화로 보류한다.
 
 SSM 없이 외부 운영 서버/Runner의 SSH + EC2/ELB API로 전환을 자동화한다. 접근 가능 여부는 확인됐지만 실제 실행기·EFS·대상 ID·권한·리허설은 미확정이다.
 처음에는 운영자가 실행하고, 이후 장애 감지와 연결한다. 상세 절차와 구현 경계는 [장애 대응](../operations/FAILURE_RUNBOOK.md)을 단일 기준으로 사용한다.
+
+## PostgreSQL 버전과 RDS 이전 기준
+
+버전 기준은 [공통 version.json](../../bootstrap/config/version.json)의 server.postgresql-server=`16.16-1.module+el9.9.0+40523+330be0f8` 및 database 항목이다. 최초 로컬 DB와 서울 리전의 이전 대상 Aurora PostgreSQL Serverless v2의 major를16으로 유지한다.
+로컬 PostgreSQL16.16은 사용자가 확인한 Rocky el9.9.0 모듈 RPM의 전체 VERSION-RELEASE로 고정했다. 대상 Rocky 세부 버전·의존성·원본 module metadata를 확인한다. 보안 수정이 반영된 승인16.x를 준비하고 실제 설치 버전을 기록한다. 내부 repo만 사용하려면 공통 파일에 정확한 전체 RPM 버전을 먼저 고정한다.
+Aurora는 RPM release를 사용하지 않는다. 이전 시 서울 리전에서 db.serverless로 생성 가능한 16.x minor와 원본의 논리 이전 호환성을 확인하고 pg_dump/pg_restore·extension·locale/collation·권한·TLS·실제 복원을 검증한다. major 업그레이드와 DB 이전은 분리한다.
+서울 리전에서 engine과 db.serverless class를 함께 지정해 실제 생성 후보를 조회하는 예시는 다음과 같다. 현재 저장소가 특정 리전의 최신 minor 제공을 확인했다는 의미는 아니다.
+
+```sh
+aws rds describe-orderable-db-instance-options \
+  --region ap-northeast-2 \
+  --engine aurora-postgresql \
+  --db-instance-class db.serverless \
+  --query "OrderableDBInstanceOptions[?starts_with(EngineVersion, '16.')].EngineVersion" \
+  --output json | jq -r 'unique[]'
+```
+
+선택한 minor는 version.json의 database.rds_minor에 기록한다. 현재 null은 향후 리전·이전 시점 확정용이며 지원 버전이라고 추정하지 않는다. DB 백업·검증된 이전/복구 절차는 위 2단계를 따른다.
+
+## PostgreSQL16 보안 수정 minor 선택 기록
+
+공식 PostgreSQL Git 태그 REL_16_16과 릴리스 노트(공개일2026-11-12)를 2027-01-02 확인해 **로컬 minor 및 Aurora 희망 목표를16.16**으로 정했다.
+공개된 보안 수정 반영 기준이며 미공개/후속 취약점이 없다는 보장은 아니다. Rocky 공급자 RPM/errata와 Aurora 제공 릴리스는 별도 검증한다.
+공통 version.json의 rds_target_minor=16.16은 계획값이다. 서울에서의 db.serverless 실제 가용 결과를 아직 조회하지 못했으므로 rds_minor=null, rds_version_verified=false를 유지한다. 공식 RPM 링크는 사용자가 확인했지만 서명·의존성·실제 설치는 미검증이므로 local_rpm_verified도false다.
+현재16.16을 제공하지 않는 저장소/리전이면 자동으로 더 낮은 버전을 선택하지 않는다. 공급자 보안 수정·패키지 제공·Foreman 연동/복원 시험을 확인한 뒤 이전 시점을 정한다.
+근거: [공식 PostgreSQL16.16 릴리스 노트](https://github.com/postgres/postgres/blob/REL_16_16/doc/src/sgml/release-16.sgml).

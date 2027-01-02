@@ -8,15 +8,6 @@
   "foreman_fqdn": "foreman.zootopia.test.internal",
   "puppet_fqdn": "foreman.zootopia.test.internal",
   "puppet_certname": "foreman.zootopia.test.internal",
-  "package_versions": {
-    "foreman": "5.0.1-1.el9",
-    "foreman-installer": "5.0.1-1.el9",
-    "foreman-proxy": "5.0.1-1.el9",
-    "openvox-agent": "9.4.0-1.el9",
-    "openvox-server": "9.2.0-1.el9",
-    "rubygem-foreman_puppet": "11.2.1-1.fm5_0.el9",
-    "postgresql-server": null
-  },
   "ca_fqdn": "foreman.zootopia.test.internal",
   "ca_mode": "internal_primary",
   "foreman_service_fqdn": "foreman.zootopia.test.internal",
